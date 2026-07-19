@@ -1,0 +1,18 @@
+# OS / editor cruft
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# Machine-specific platform overrides (keep these local, never commit)
+platforms/*.local.conf
+
+# Secrets — MCP tokens, API keys, anything sensitive
+*.local
+.env
+.env.*
+secrets/
+
+# Agent-team working artifacts (per-initiative scratch; lives in the target repo)
+.team/

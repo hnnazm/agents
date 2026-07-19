@@ -1,0 +1,10 @@
+{
+  "//": "Template MCP server fragment. Copy to <name>.json and edit. This is the object that goes under a platform's mcpServers config. NEVER hardcode secrets — reference an env var and set it in your shell.",
+  "example-server": {
+    "command": "npx",
+    "args": ["-y", "@example/mcp-server"],
+    "env": {
+      "EXAMPLE_API_KEY": "${EXAMPLE_API_KEY}"
+    }
+  }
+}

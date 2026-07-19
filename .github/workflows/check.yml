@@ -1,0 +1,14 @@
+name: check
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint artifacts
+        run: bin/check
+      - name: Sync dry-run (all platforms)
+        run: bin/sync --all --dry-run

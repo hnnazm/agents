@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+#
+# check — validate the repo's artifacts so what ships to every platform is
+# mechanically consistent. Dependency-free; run before committing / syncing.
+#
+# Checks:
+#   - skills/*/SKILL.md exists, frontmatter name matches folder, description set
+#   - agents/*.md frontmatter name matches filename, description set
+#   - agents' `skills:` references point at skills that exist
+#   - templates referenced by roles exist in skills/team-artifacts/templates/
+#   - prompts/*.md have a description
+#   - no name collisions across skills + prompts (they share the / menu)
+#   - platform confs: mapped source dirs exist in the repo
+#   - bash -n on bin/sync and bin/check
+#
+set -uo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+ERRORS=0
+WARNINGS=0
+err()  { printf 'ERROR: %s\n' "$*"; ERRORS=$((ERRORS+1)); }
+warn() { printf 'warn:  %s\n' "$*"; WARNINGS=$((WARNINGS+1)); }
+
+# First "key: value" in the YAML frontmatter block (between the first two ---).
+fm_get() { # fm_get <file> <key>
+  awk -v key="$2" '
+    NR==1 && $0=="---" { infm=1; next }
+    infm && $0=="---"  { exit }
+    infm && index($0, key ":")==1 {
+      sub("^" key ":[[:space:]]*", ""); print; exit
+    }' "$1"
+}
+
+has_frontmatter() { [ "$(head -n1 "$1")" = "---" ]; }
+
+skip_entry() { # docs/templates never installed
+  case "$(basename "$1")" in README.md|README|example-*) return 0;; *) return 1;; esac
+}
+
+ALL_NAMES=""   # "kind:name" lines for cross-artifact collision check
+
+# --- skills ----------------------------------------------------------------
+for dir in skills/*/; do
+  [ -d "$dir" ] || continue
+  dir="${dir%/}"
+  skip_entry "$dir" && continue
+  name="$(basename "$dir")"
+  f="$dir/SKILL.md"
+  if [ ! -f "$f" ]; then err "skills/$name: missing SKILL.md"; continue; fi
+  has_frontmatter "$f" || { err "$f: missing YAML frontmatter"; continue; }
+  fmname="$(fm_get "$f" name)"
+  [ -n "$fmname" ]           || err "$f: frontmatter 'name' missing"
+  [ "$fmname" = "$name" ]    || err "$f: name '$fmname' != folder '$name'"
+  [ -n "$(fm_get "$f" description)" ] || err "$f: frontmatter 'description' missing"
+  ALL_NAMES="$ALL_NAMES
+skill:$name"
+done
+
+# --- agents ----------------------------------------------------------------
+for f in agents/*.md; do
+  [ -f "$f" ] || continue
+  skip_entry "$f" && continue
+  name="$(basename "$f" .md)"
+  has_frontmatter "$f" || { err "$f: missing YAML frontmatter"; continue; }
+  fmname="$(fm_get "$f" name)"
+  [ "$fmname" = "$name" ] || err "$f: name '$fmname' != filename '$name'"
+  [ -n "$(fm_get "$f" description)" ] || err "$f: frontmatter 'description' missing"
+  # skills: a, b  -> each must exist
+  refs="$(fm_get "$f" skills)"
+  if [ -n "$refs" ]; then
+    for s in $(printf '%s' "$refs" | tr ',' ' '); do
+      [ -d "skills/$s" ] || err "$f: references skill '$s' which does not exist"
+    done
+  fi
+  # templates/<x>.md mentions -> must exist in team-artifacts
+  for t in $(grep -o 'templates/[a-z-]*\.md' "$f" 2>/dev/null | sort -u); do
+    [ -f "skills/team-artifacts/$t" ] || err "$f: references $t not in skills/team-artifacts/"
+  done
+done
+
+# --- prompts ---------------------------------------------------------------
+for f in prompts/*.md; do
+  [ -f "$f" ] || continue
+  skip_entry "$f" && continue
+  name="$(basename "$f" .md)"
+  has_frontmatter "$f" || warn "$f: no frontmatter (description recommended)"
+  has_frontmatter "$f" && [ -z "$(fm_get "$f" description)" ] && \
+    warn "$f: frontmatter 'description' missing"
+  ALL_NAMES="$ALL_NAMES
+prompt:$name"
+done
+
+# --- cross-artifact name collisions (skills and prompts share the / menu) ---
+dups="$(printf '%s\n' "$ALL_NAMES" | awk -F: 'NF==2 {print $2}' | sort | uniq -d)"
+for d in $dups; do
+  err "name collision across skills/prompts: '$d' (they share the slash-command namespace)"
+done
+
+# --- platform confs --------------------------------------------------------
+for conf in platforms/*.conf; do
+  [ -f "$conf" ] || continue
+  grep -qE '^[[:space:]]*#[[:space:]]*detect:' "$conf" || \
+    warn "$conf: no '# detect:' line (platform can only sync via --all or by name)"
+  while IFS= read -r line; do
+    line="${line%%#*}"
+    set -- $line
+    src="${1:-}"; tgt="${2:-}"
+    [ -n "$src" ] && [ -n "$tgt" ] || continue
+    [ -d "$src" ] || err "$conf: mapping source '$src' is not a directory in this repo"
+  done < "$conf"
+done
+
+# --- shell syntax ----------------------------------------------------------
+for s in bin/sync bin/check; do
+  bash -n "$s" 2>/dev/null || err "$s: bash syntax error (bash -n failed)"
+done
+
+# --- summary ---------------------------------------------------------------
+echo
+if [ "$ERRORS" -gt 0 ]; then
+  printf '%d error(s), %d warning(s)\n' "$ERRORS" "$WARNINGS"; exit 1
+fi
+printf 'OK — 0 errors, %d warning(s)\n' "$WARNINGS"

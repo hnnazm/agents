@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+#
+# sync — install this repo's canonical agent artifacts (skills, prompts,
+# agents) into each agent platform's config directory.
+#
+# Platform-agnostic by design: every target is described by a file in
+# platforms/*.conf, so supporting a new agent platform means adding a .conf —
+# never editing this script. Dependency-free (no jq/python needed).
+#
+set -euo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+PLATFORM_DIR="$REPO_ROOT/platforms"
+
+MODE="link"        # link | copy | unlink
+DRY_RUN=0
+FORCE=0
+SELECT_ALL=0
+PRUNE=0
+ONLY=""
+
+info() { printf '  %s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+Usage: bin/sync [options] [platform]
+
+Install this repo's skills/prompts/agents into each agent platform's config
+directory so one git repo drives every agent (Claude Code, Codex, Pi, ...).
+
+Options:
+  --copy       Copy artifacts instead of symlinking (for machines w/o symlinks).
+               Note: existing copies are refreshed only with --force; sync warns
+               when an installed copy has drifted from the repo.
+  --unlink     Remove links this repo created (only removes links pointing here).
+  --prune      Also remove dangling links left by renamed/deleted artifacts
+               (only links that point into this repo but whose target is gone).
+  --all        Sync every platform in platforms/, not just detected ones.
+  --dry-run    Print planned actions; change nothing.
+  --force      Overwrite existing files/links at the target.
+  --list       List platforms and whether each is detected.
+  -h, --help   Show this help.
+
+README/example-* files in artifact dirs are docs/templates and are never installed.
+
+Arguments:
+  platform     Limit to one platform (basename of a platforms/*.conf file),
+               e.g. `bin/sync claude-code`.
+EOF
+}
+
+# --- helpers ---------------------------------------------------------------
+
+trim() {
+  local s="$1"
+  s="${s#"${s%%[![:space:]]*}"}"   # strip leading whitespace
+  s="${s%"${s##*[![:space:]]}"}"   # strip trailing whitespace
+  printf '%s' "$s"
+}
+
+expand_path() {
+  case "$1" in
+    "~")   printf '%s' "$HOME" ;;
+    "~/"*) printf '%s' "$HOME/${1#\~/}" ;;
+    *)     printf '%s' "$1" ;;
+  esac
+}
+
+# Echo the (expanded) `# detect:` path for a conf, or nothing. Matches only a
+# line that *starts* with the detect directive, so prose mentioning "detect:"
+# elsewhere in a comment is not mistaken for it.
+conf_detect() {
+  local conf="$1" line t
+  while IFS= read -r line || [ -n "$line" ]; do
+    t="$(trim "$line")"
+    case "$t" in
+      "# detect:"*) expand_path "$(trim "${t#\# detect:}")"; return 0 ;;
+      "#detect:"*)  expand_path "$(trim "${t#\#detect:}")";  return 0 ;;
+    esac
+  done < "$conf"
+}
+
+ensure_dir() {
+  local d="$1"
+  [ -d "$d" ] && return 0
+  if [ "$DRY_RUN" -eq 1 ]; then info "mkdir -p $d"; return 0; fi
+  mkdir -p "$d"
+}
+
+do_link() {
+  local src="$1" dest="$2" cur
+  if [ -L "$dest" ]; then
+    cur="$(readlink "$dest")"
+    [ "$cur" = "$src" ] && { info "ok   $dest"; return 0; }
+    [ "$FORCE" -eq 0 ] && { warn "exists (link -> $cur), skipping: $dest  [--force to replace]"; return 0; }
+  elif [ -e "$dest" ]; then
+    [ "$FORCE" -eq 0 ] && { warn "exists (not ours), skipping: $dest  [--force to replace]"; return 0; }
+  fi
+  if [ "$DRY_RUN" -eq 1 ]; then info "link $dest -> $src"; return 0; fi
+  ln -sfn "$src" "$dest"
+  info "link $dest"
+}
+
+do_copy() {
+  local src="$1" dest="$2"
+  if [ -e "$dest" ] && [ "$FORCE" -eq 0 ]; then
+    if diff -rq "$src" "$dest" >/dev/null 2>&1; then
+      info "ok   $dest (copy up to date)"
+    else
+      warn "stale copy, differs from repo: $dest  [--force to refresh]"
+    fi
+    return 0
+  fi
+  if [ "$DRY_RUN" -eq 1 ]; then info "copy $dest <= $src"; return 0; fi
+  rm -rf "$dest"
+  cp -R "$src" "$dest"
+  info "copy $dest"
+}
+
+# Remove dangling symlinks in a target dir that point into this repo but whose
+# target no longer exists (artifact renamed/deleted). Never touches links that
+# point elsewhere, real files, or healthy links. Symlinks only — stale *copies*
+# can't be identified as ours and are handled by the do_copy drift warning.
+prune_dir() {
+  local target="$1" entry cur
+  [ -d "$target" ] || return 0
+  for entry in "$target"/* "$target"/.*; do
+    [ -L "$entry" ] || continue
+    cur="$(readlink "$entry")"
+    case "$cur" in
+      "$REPO_ROOT"/*)
+        if [ ! -e "$entry" ]; then       # -e follows the link: dangling
+          if [ "$DRY_RUN" -eq 1 ]; then info "prune $entry (-> $cur)"; else
+            rm -f "$entry"; info "prune $entry"
+          fi
+        fi ;;
+    esac
+  done
+  return 0
+}
+
+# Only removes a symlink if it points back into this repo — never deletes
+# a platform's own files.
+do_unlink() {
+  local dest="$1" cur
+  [ -L "$dest" ] || return 0
+  cur="$(readlink "$dest")"
+  case "$cur" in
+    "$REPO_ROOT"/*)
+      if [ "$DRY_RUN" -eq 1 ]; then info "unlink $dest"; return 0; fi
+      rm -f "$dest"; info "unlink $dest" ;;
+  esac
+}
+
+# Install each entry inside a source dir into the target dir.
+map_dir() {
+  local src="$1" target="$2" itemmode="$3" entry base dest
+  for entry in "$src"/*; do
+    [ -e "$entry" ] || continue          # empty dir -> literal glob, skip
+    base="$(basename "$entry")"
+    case "$base" in
+      README.md|README|example-*|.*) continue ;;  # docs, templates, hidden files
+    esac
+    dest="$target/$base"
+    if [ "$MODE" = "unlink" ]; then
+      do_unlink "$dest"; continue
+    fi
+    ensure_dir "$target"
+    if [ "$MODE" = "copy" ] || [ "$itemmode" = "copy" ]; then
+      do_copy "$entry" "$dest"
+    else
+      do_link "$entry" "$dest"
+    fi
+  done
+}
+
+sync_platform() {
+  local conf="$1" name line source target itemmode src_abs any=0
+  name="$(basename "$conf" .conf)"
+  printf '==> %s\n' "$name"
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"                   # strip comments
+    line="$(trim "$line")"
+    [ -z "$line" ] && continue
+    # shellcheck disable=SC2086
+    set -- $line                         # intentional word split
+    source="${1:-}"; target="${2:-}"; itemmode="${3:-link}"
+    [ -n "$source" ] && [ -n "$target" ] || { warn "$name: bad mapping: $line"; continue; }
+    target="$(expand_path "$target")"
+    src_abs="$REPO_ROOT/$source"
+    [ -d "$src_abs" ] || { info "skip $source (no such dir in repo)"; continue; }
+    any=1
+    map_dir "$src_abs" "$target" "$itemmode"
+    [ "$PRUNE" -eq 1 ] && [ "$MODE" != "unlink" ] && prune_dir "$target"
+  done < "$conf"
+  [ "$any" -eq 0 ] && info "(no active mappings)"
+  return 0
+}
+
+list_platforms() {
+  local conf name d status
+  printf 'Platforms (platforms/*.conf):\n'
+  for conf in "$PLATFORM_DIR"/*.conf; do
+    [ -e "$conf" ] || continue
+    name="$(basename "$conf" .conf)"
+    d="$(conf_detect "$conf")"
+    if [ -n "$d" ] && [ -e "$d" ]; then status="detected "; else status="not found"; fi
+    printf '  %-14s %s  %s\n' "$name" "$status" "${d:-<no detect path>}"
+  done
+}
+
+# --- args ------------------------------------------------------------------
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --copy)        MODE="copy" ;;
+    --unlink)      MODE="unlink" ;;
+    --prune)       PRUNE=1 ;;
+    --all)         SELECT_ALL=1 ;;
+    --dry-run|-n)  DRY_RUN=1 ;;
+    --force|-f)    FORCE=1 ;;
+    --list|-l)     list_platforms; exit 0 ;;
+    -h|--help)     usage; exit 0 ;;
+    -*)            die "unknown option: $1 (try --help)" ;;
+    *)             ONLY="$1" ;;
+  esac
+  shift
+done
+
+[ -d "$PLATFORM_DIR" ] || die "no platforms/ directory at $PLATFORM_DIR"
+shopt -s nullglob
+confs=("$PLATFORM_DIR"/*.conf)
+shopt -u nullglob
+[ "${#confs[@]}" -gt 0 ] || die "no platform configs in $PLATFORM_DIR"
+
+[ "$DRY_RUN" -eq 1 ] && printf '(dry run — no changes made)\n'
+[ "$MODE" = "copy" ] && printf '(copy mode)\n'
+[ "$MODE" = "unlink" ] && printf '(unlink mode)\n'
+
+matched=0
+for conf in "${confs[@]}"; do
+  name="$(basename "$conf" .conf)"
+  if [ -n "$ONLY" ]; then
+    [ "$ONLY" = "$name" ] || continue
+  elif [ "$SELECT_ALL" -eq 0 ] && [ "$MODE" != "unlink" ]; then
+    d="$(conf_detect "$conf")"
+    [ -n "$d" ] && [ -e "$d" ] || continue   # skip undetected platforms
+  fi
+  matched=1
+  sync_platform "$conf"
+done
+
+if [ "$matched" -eq 0 ]; then
+  [ -n "$ONLY" ] && die "no platform config named '$ONLY' (see: bin/sync --list)"
+  printf 'No platforms detected on this machine.\n'
+  printf 'Use --all to sync every platform, or --list to see them.\n'
+fi
