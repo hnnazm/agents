@@ -1,7 +1,5 @@
 <!--
-BUG TEMPLATE — something is broken and must be fixed.
-The essentials are: steps to reproduce, expected result, actual result, environment.
-Without reliable repro steps, ask before drafting.
+BUG TEMPLATE — something is broken and must be fixed. The essentials are: steps to reproduce, expected result, actual result, environment. Without reliable repro steps, ask before drafting.
 -->
 
 # <what is broken, in one line>
@@ -31,15 +29,16 @@ Without reliable repro steps, ask before drafting.
 <!-- What actually happens, including exact error text or status codes. -->
 
 ## Evidence
-<!-- Logs, stack trace, screenshots, request/response payloads, correlation IDs.
-Attach files in the tracker; reference them here. -->
+<!-- Logs, stack trace, screenshots, request/response payloads, correlation IDs. Attach files in the tracker; reference them here. Keep any > TODO: marker OUTSIDE the fence below: inside a code block it is not a marker any more, just text, and it ships unnoticed. -->
+
+> TODO: <evidence still to attach, and where it currently lives>
+
 ```
-> TODO: paste relevant log lines / stack trace
+<the relevant log lines / stack trace, trimmed to what shows the defect>
 ```
 
 ## Severity / Impact
-<!-- How bad and how widespread. Severity = technical impact; separate from the
-tracker's Priority field. Quantify reach where possible. -->
+<!-- How bad and how widespread. Severity = technical impact; separate from the tracker's Priority field. Quantify reach where possible. -->
 - Severity: <blocker / critical / major / minor>
 - Impact: <who is affected, how many, is there a workaround?>
 
@@ -48,14 +47,21 @@ tracker's Priority field. Quantify reach where possible. -->
 - [ ] A regression test covers this scenario.
 - [ ] <any related edge case that must also hold>
 
+## Scope
+<!-- For a bug the in-scope half is usually just the defect; the out-of-scope half is what earns its place — the ceiling this fix must hold to, the adjacent defects it does not cover, the rework it is not a licence for. A defect whose fix is architectural attracts scope creep precisely because "fix the bug" sounds self-bounding. -->
+
+**In scope**
+- <the defect above, and the regression test that locks it in>
+
+**Out of scope**
+- <adjacent defects, limits this fix is not required to exceed, refactors this is not a licence for>
+
 ## Suspected Cause
 <!-- Optional. Any lead on the root cause or the offending change/component. -->
 > TODO: remove if unknown
 
 ## Open Questions & Assumptions
-<!-- Optional but preferred over a silent guess. Anything unconfirmed — a
-reproduction detail, the affected version, expected behavior the spec does not
-state. Delete if none. -->
+<!-- Optional but preferred over a silent guess. Anything unconfirmed — a reproduction detail, the affected version, expected behavior the spec does not state. Delete if none. -->
 - > TODO: <open question, and who can answer it>
 - Assumption: <what was assumed> — <why>.
 
