@@ -43,9 +43,11 @@ BUG TEMPLATE — something is broken and must be fixed. The essentials are: step
 - Impact: <who is affected, how many, is there a workaround?>
 
 ## Acceptance Criteria
-- [ ] The steps above no longer reproduce the defect; the expected result occurs.
-- [ ] A regression test covers this scenario.
-- [ ] <any related edge case that must also hold>
+<!-- Numbered, so each can be cited when the fix is verified. -->
+
+1. The steps above no longer reproduce the defect; the expected result occurs.
+2. A regression test covers this scenario.
+3. <any related edge case that must also hold>
 
 ## Scope
 <!-- For a bug the in-scope half is usually just the defect; the out-of-scope half is what earns its place — the ceiling this fix must hold to, the adjacent defects it does not cover, the rework it is not a licence for. A defect whose fix is architectural attracts scope creep precisely because "fix the bug" sounds self-bounding. -->

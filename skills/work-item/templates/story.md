@@ -38,20 +38,33 @@ As a **<persona / role>** I want **<capability>** So that **<benefit / why it ma
 | <action> | `POST /api/v1/...` | `application/json` | <what changes> |
 
 ## Acceptance Criteria
-<!-- The contract for "done". Each criterion must be independently testable. Cover the happy path AND the key edge/error cases. If the story's value is prevention (abuse, fraud, unauthorized access, leakage), also cover the attempt being blocked, the nearest legitimate case that must still succeed, and what happens when the control is unavailable or its data is stale. Two formats, chosen per criterion: a flow with a trigger → Given/When/Then; a set of rules over the same operation → modal-verb rule list. Delete the form you do not use. -->
+<!-- The contract for "done". Each criterion is independently testable and carries its own NUMBER, so it can be cited in review and QA ("AC 3 fails"). Numbered, never checkboxes — a criterion is verified, not ticked off; checkboxes belong to Definition of Done.
 
-- [ ] **Given** <precondition> **when** <action> **then** <observable result>.
-- [ ] **Given** <invalid input> **when** <action> **then** <specific error/behavior>.
-- [ ] <rule-style criterion using a modal verb, e.g. "The system should reject … / should not …">.
+Cover the happy path AND the key edge/error cases. If the story's value is prevention (abuse, fraud, unauthorized access, leakage), also cover the attempt being blocked, the nearest legitimate case that must still succeed, and what happens when the control is unavailable or its data is stale.
 
-<!-- OPTIONAL — an examples table. Not a third format and not a criterion of its own: it enumerates cases of the criterion stated directly above it, for when the same rule holds across many inputs and one criterion per input would be noise. The rule goes in the criterion; the rows are instances of it. Delete both the criterion and the table if you are not enumerating anything. Keep the table at the outer level, NOT indented under the "- [ ]": a table indented under a list item is parsed as a code block and renders as preformatted text. -->
+Keep each numbered line to ~30 words. A short criterion is a plain sentence. Anything needing more — an elaboration, a table of cases, or a Gherkin scenario — becomes a **bold one-line summary** with its detail indented beneath it, so the list stays scannable and every piece of detail stays attached to the criterion it belongs to. Indent detail to line up with the criterion's own text (three spaces after "1. "); seven or more spaces makes it a code block instead.
 
-- [ ] <the rule, stated once, e.g. "The endpoint should respond as follows:">
+Two formats, chosen per criterion: a flow with a trigger → Given/When/Then, written inside a fenced ```gherkin block that opens with a "Scenario: <name>" line and indents its steps two spaces beneath it; the Scenario names the case, the bold summary states the criterion — don't repeat one in the other; a set of rules over the same operation → a sentence with a modal verb ("should" / "should not" / "must"). Delete the form you do not use. -->
 
-| <Input / Case> | <Expected result> |
-|---|---|
-| <…> | <…> |
-| <…> | <…> |
+1. <short rule-style criterion using a modal verb, e.g. "The system should reject … / should not …">.
+
+2. **<one-line summary of a criterion whose detail is a flow>**
+
+   ```gherkin
+   Scenario: <name of the case being exercised>
+     Given <precondition>
+     When <action>
+     Then <observable result>
+     And <further assertion, if any>
+   ```
+
+3. **<the rule, stated once, e.g. "The endpoint should respond as follows:">**
+   <!-- OPTIONAL — an examples table. Not a third format and not a criterion of its own: it enumerates cases of the rule stated in its own bold summary line above, for when the same rule holds across many inputs and one criterion per input would be noise. The summary is the rule; the rows are instances of it. Indented here so it sits INSIDE criterion 3 — a table that is pulled out to the outer level stops belonging to any criterion. Delete both the criterion and the table if you are not enumerating anything. -->
+
+   | <Input / Case> | <Expected result> |
+   |---|---|
+   | <…> | <…> |
+   | <…> | <…> |
 
 ## Scope
 
