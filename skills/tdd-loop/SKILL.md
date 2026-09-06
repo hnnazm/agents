@@ -12,7 +12,14 @@ Build in small, verified increments. Each cycle is: **Red → Green → Refactor
 
 ## The loop
 
-1. **Red** — write the smallest failing test that expresses the next bit of required behavior (straight from an acceptance criterion). Run it; watch it fail for the *right* reason. A test that passes the moment you write it is telling you something — either it asserts nothing, or an earlier slice already covered it. Find out which: break the code it should be guarding and confirm the test fails. If it does, keep it as a regression guard; if it doesn't, it's dead weight.
+1. **Red** — before writing each test, announce it in exactly this shape — bold title, then the description on its own line:
+
+   ```
+   **empty cart returns zero total**
+   Guards the sum() seed against an empty list, which would otherwise fall through to a null total.
+   ```
+
+   The title states the behavior asserted, in the same words the test will be named after; the sentence below it names the failure the test catches. Say it first, then write it: the announcement is a cheap check that the test has a reason to exist, and if you can't state the failure it catches, you're about to write a tautology or a duplicate. Then write the smallest failing test that expresses the next bit of required behavior (straight from an acceptance criterion). Run it; watch it fail for the *right* reason. A test that passes the moment you write it is telling you something — either it asserts nothing, or an earlier slice already covered it. Find out which: break the code it should be guarding and confirm the test fails. If it does, keep it as a regression guard; if it doesn't, it's dead weight.
 2. **Green** — write the minimum code to make that test pass. No extra features, no speculative generality. Run the suite; get to green.
 3. **Refactor** — with tests green, clean up: remove duplication, improve names, simplify. Re-run the suite after each change; it must stay green. Behavior changes belong in step 2 and cleanups in step 3 — never the same edit, or a later bisect can't tell which one broke things.
 4. Repeat for the next slice until the task's acceptance criteria are all covered.
