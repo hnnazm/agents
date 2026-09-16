@@ -1,14 +1,12 @@
 ---
-name: work-item
-description: Use when turning a rough request into a ready-to-paste tracker issue — "write a ticket", "create a Jira/GitLab/YouTrack issue", "draft a user story", "write a bug report", "spec out a task/spike/epic". Produces platform-agnostic markdown (INVEST, testable acceptance criteria) for any tracker. Not for code, PR descriptions, commit messages, or .team/ artifacts (those use team-artifacts).
+name: write-issue
+description: Use when turning a rough request into a ready-to-paste tracker issue — "write a ticket", "create a Jira/GitLab/YouTrack issue", "draft a user story", "write a bug report", "spec out a task/spike/epic". Produces platform-agnostic markdown (INVEST, testable acceptance criteria) for any tracker. Not for code, PR descriptions, or commit messages.
 version: 0.3.0
 ---
 
 # Work item
 
 Turn a rough request into a work item any teammate can pick up without follow-up questions. A good item answers three things unambiguously: **why** it matters, **what** must change, and **how anyone will know it is done**. Output is clean, generic markdown that pastes into Jira, GitLab, GitHub, YouTrack, Linear, Azure DevOps, or any other tracker — author the description only; never file it through an API.
-
-This skill writes *external tracker* issues. Internal `.team/<initiative>/` artifacts (including its `ticket.md`) use the team-artifacts skill instead.
 
 ## Pick the type
 
@@ -81,10 +79,14 @@ Highest-value rules; full rationale and examples live in the reference file.
 - **Acceptance criteria are the contract** — one behavior per criterion, each independently verifiable, written as a **numbered** list so any criterion can be cited in review or QA ("AC 3 fails"). Numbers, not checkboxes: a criterion is verified against, not ticked off — checkboxes are for *Definition of Done*. Two formats, picked per criterion rather than per ticket: a flow with a trigger → Given/When/Then, written inside a fenced `` ```gherkin `` block that opens with a `Scenario:` line and indents its steps two spaces beneath it; a set of rules over the same operation → a modal-verb sentence ("must", "should not"). Don't force Gherkin — filler Givens or a scenario per field mean the wrong one.
 - **Long criteria get a summary line, not a longer line** — keep each numbered criterion to ~30 words. A short one is a plain sentence; anything needing an elaboration, a table of cases, or a Gherkin scenario becomes a **bold one-line summary** with that detail indented beneath it, lined up with the criterion's own text. The list stays scannable at a glance, and each piece of detail stays attached to the criterion it belongs to instead of floating between them.
 - **An examples table supplements a criterion; it is never a criterion** — when the same rule holds across many inputs, state the rule once (in either format) and enumerate the cases as rows beneath it, rather than writing a near-identical criterion per input. The sentence above the table is what is being agreed; the rows are instances of it. A table with no rule above it states cases without saying what they are cases of, and every row must exercise that same rule — a row needing a "because" clause to make sense is a second rule in disguise, and any normalization the rule depends on (parsing, casing, canonicalization) is its own criterion stated first. Keep the table *inside* its criterion — indented to line up with the criterion's text, under that criterion's bold summary line. Pulled out to the outer level it stops belonging to any criterion and reads as a free-floating grid. Watch the indent: detail sits at the criterion's own text column (three spaces after `1. `), and four or more spaces past that column is parsed as a code block instead.
-- **Prevention items state what is prevented** — when the point of the item is to stop abuse, fraud, unauthorized access, or leakage, the criteria must name the attempt being blocked, the nearest legitimate case that must still succeed, and what happens when the control is unavailable or its data is stale. Without those, every criterion still passes on a build where the control does nothing. Anything touching auth, secrets, untrusted input, or the network gets a real threat model (the `threat-model` skill) feeding criteria back here.
+- **Prevention items state what is prevented** — when the point of the item is to stop abuse, fraud, unauthorized access, or leakage, the criteria must name the attempt being blocked, the nearest legitimate case that must still succeed, and what happens when the control is unavailable or its data is stale. Without those, every criterion still passes on a build where the control does nothing. Anything touching auth, secrets, untrusted input, or the network deserves a real threat model feeding criteria back here — run a `threat-model` skill if one is available, otherwise work the attack cases by hand.
 - **Bound the work** — state in-scope and, explicitly, out-of-scope. Ambiguous scope is the top cause of rework.
 - **No unquantified adjectives** — replace "fast", "large", "secure", "handle gracefully" with a measurable target or a concrete expected behavior.
 - **Tables for structured detail** — config, data-model, validation, and endpoint detail go in markdown tables, not prose.
+
+## Output
+
+Deliver the item in chat as described in step 5 — the fenced block is what gets pasted into the tracker — **and** write the same content to `.workspaces/<slug>/ISSUE.md` in the relevant repo, where `<slug>` names the item in kebab-case. Create the directory if it doesn't exist. Multiple items from one request go in one file, in the delivery order, separated by `---`. State the path below the block, with the assumptions and open `> TODO:`s.
 
 ## Files
 

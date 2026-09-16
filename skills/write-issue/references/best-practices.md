@@ -1,6 +1,6 @@
 # Work-item best practices
 
-Detailed standards behind the `work-item` skill. Consult while drafting (workflow step 3) and self-checking (step 4).
+Detailed standards behind the `write-issue` skill. Consult while drafting (workflow step 3) and self-checking (step 4).
 
 ## Title conventions
 
