@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# sync — install this repo's canonical agent artifacts (skills, prompts,
-# agents) into each agent platform's config directory.
+# sync — install this repo's canonical artifacts into each agent platform's config directory.
 #
 # Platform-agnostic by design: every target is described by a file in
 # platforms/*.conf, so supporting a new agent platform means adding a .conf —
@@ -27,8 +26,7 @@ usage() {
   cat <<'EOF'
 Usage: bin/sync [options] [platform]
 
-Install this repo's skills/prompts/agents into each agent platform's config
-directory so one git repo drives every agent (Claude Code, Codex, Pi, ...).
+Install this repo's artifacts into each agent platform's config directory so one git repo drives every agent (Claude Code, Codex, Pi, ...).
 
 Options:
   --copy       Copy artifacts instead of symlinking (for machines w/o symlinks).
@@ -61,10 +59,15 @@ trim() {
 }
 
 expand_path() {
+  local xdg_config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
   case "$1" in
-    "~")   printf '%s' "$HOME" ;;
-    "~/"*) printf '%s' "$HOME/${1#\~/}" ;;
-    *)     printf '%s' "$1" ;;
+    "~")                     printf '%s' "$HOME" ;;
+    "~/"*)                   printf '%s' "$HOME/${1#\~/}" ;;
+    '$XDG_CONFIG_HOME')       printf '%s' "$xdg_config_home" ;;
+    '$XDG_CONFIG_HOME/'*)     printf '%s/%s' "$xdg_config_home" "${1#\$XDG_CONFIG_HOME/}" ;;
+    '${XDG_CONFIG_HOME}')     printf '%s' "$xdg_config_home" ;;
+    '${XDG_CONFIG_HOME}/'*)   printf '%s/%s' "$xdg_config_home" "${1#\$\{XDG_CONFIG_HOME\}/}" ;;
+    *)                        printf '%s' "$1" ;;
   esac
 }
 
