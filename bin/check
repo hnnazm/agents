@@ -5,9 +5,9 @@
 #
 # Checks:
 #   - skills/*/SKILL.md exists, frontmatter name matches folder, description set
-#   - agents/*.md frontmatter name matches filename, description set
-#   - agents' `skills:` references point at skills that exist
-#   - templates referenced by roles exist in skills/team-artifacts/templates/
+#   - skills declare what they write (an ## Output section naming .workspaces/)
+#   - skills are self-contained: no reads of another skill or a retired layout
+#   - markdown is not hard wrapped (warning)
 #   - prompts/*.md have a description
 #   - no name collisions across skills + prompts (they share the / menu)
 #   - platform confs: mapped source dirs exist in the repo
@@ -35,6 +35,25 @@ fm_get() { # fm_get <file> <key>
 
 has_frontmatter() { [ "$(head -n1 "$1")" = "---" ]; }
 
+# Lines that look like a hard-wrapped paragraph: consecutive prose lines outside
+# frontmatter, fenced blocks, HTML comments, tables, lists, and headings.
+wrapped_paragraphs() { # wrapped_paragraphs <file> -> line numbers
+  awk '
+    NR==1 && $0=="---"  { infm=1; next }
+    infm && $0=="---"   { infm=0; next }
+    infm                { next }
+    /^```/              { fence=!fence; prev=0; next }
+    fence               { next }
+    /<!--/              { incomment=1 }
+    incomment           { if (/-->/) incomment=0; prev=0; next }
+    /^[[:space:]]*$/    { prev=0; next }
+    /^[#*|>-]/          { prev=0; next }
+    /^[0-9]+\./         { prev=0; next }
+    /^[[:space:]]/      { prev=0; next }
+                        { if (prev) { print NR; prev=0 } else prev=1 }
+  ' "$1"
+}
+
 skip_entry() { # docs/templates never installed
   case "$(basename "$1")" in README.md|README|example-*) return 0;; *) return 1;; esac
 }
@@ -54,30 +73,26 @@ for dir in skills/*/; do
   [ -n "$fmname" ]           || err "$f: frontmatter 'name' missing"
   [ "$fmname" = "$name" ]    || err "$f: name '$fmname' != folder '$name'"
   [ -n "$(fm_get "$f" description)" ] || err "$f: frontmatter 'description' missing"
+
+  # every skill declares what it writes
+  grep -q '^## Output' "$f" || err "$f: no '## Output' section (declare the artifact, or that it writes none)"
+  grep -q '\.workspaces/' "$f" || err "$f: '## Output' names no .workspaces/ path (say explicitly if it writes no file)"
+
+  # self-contained: never reach into another skill or a retired layout
+  for bad in $(grep -oE 'skills/[a-z0-9-]+/|\.team/' "$f" | sort -u); do
+    err "$f: references '$bad' — skills must be self-contained (own templates/, no sibling reads)"
+  done
+
+  # a skill's own templates/ must exist where it says they do
+  for t in $(grep -oE '`templates/[a-z0-9-]+\.md`' "$f" | tr -d '`' | sort -u); do
+    [ -f "$dir/$t" ] || err "$f: references $t which does not exist in $dir/"
+  done
+
+  wl="$(wrapped_paragraphs "$f" | head -3 | tr '\n' ' ')"
+  [ -n "$wl" ] && warn "$f: looks hard wrapped at line(s) ${wl% }"
+
   ALL_NAMES="$ALL_NAMES
 skill:$name"
-done
-
-# --- agents ----------------------------------------------------------------
-for f in agents/*.md; do
-  [ -f "$f" ] || continue
-  skip_entry "$f" && continue
-  name="$(basename "$f" .md)"
-  has_frontmatter "$f" || { err "$f: missing YAML frontmatter"; continue; }
-  fmname="$(fm_get "$f" name)"
-  [ "$fmname" = "$name" ] || err "$f: name '$fmname' != filename '$name'"
-  [ -n "$(fm_get "$f" description)" ] || err "$f: frontmatter 'description' missing"
-  # skills: a, b  -> each must exist
-  refs="$(fm_get "$f" skills)"
-  if [ -n "$refs" ]; then
-    for s in $(printf '%s' "$refs" | tr ',' ' '); do
-      [ -d "skills/$s" ] || err "$f: references skill '$s' which does not exist"
-    done
-  fi
-  # templates/<x>.md mentions -> must exist in team-artifacts
-  for t in $(grep -o 'templates/[a-z-]*\.md' "$f" 2>/dev/null | sort -u); do
-    [ -f "skills/team-artifacts/$t" ] || err "$f: references $t not in skills/team-artifacts/"
-  done
 done
 
 # --- prompts ---------------------------------------------------------------
@@ -88,6 +103,8 @@ for f in prompts/*.md; do
   has_frontmatter "$f" || warn "$f: no frontmatter (description recommended)"
   has_frontmatter "$f" && [ -z "$(fm_get "$f" description)" ] && \
     warn "$f: frontmatter 'description' missing"
+  wl="$(wrapped_paragraphs "$f" | head -3 | tr '\n' ' ')"
+  [ -n "$wl" ] && warn "$f: looks hard wrapped at line(s) ${wl% }"
   ALL_NAMES="$ALL_NAMES
 prompt:$name"
 done
