@@ -16,3 +16,9 @@ secrets/
 
 # Agent-team working artifacts (per-initiative scratch; lives in the target repo)
 .team/
+
+# Solo-skill working artifacts (per-problem; lives in the target repo)
+.workspaces/
+
+# Retired artifacts — kept locally for reference, never committed
+.archive/
