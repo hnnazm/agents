@@ -2,8 +2,6 @@
 name: tdd-loop
 description: Use when implementing a feature or fix test-first — the red/green/refactor discipline. Triggers include "TDD", "test-driven", "write the test first", "add tests for", or any task with clear acceptance criteria to satisfy.
 version: 0.2.0
-# Model-facing craft skill (roles auto-invoke it); hidden from the / menu.
-user-invocable: false
 ---
 
 # The TDD loop
@@ -42,3 +40,7 @@ Build in small, verified increments. Each cycle is: **Red → Green → Refactor
 ## When strict TDD doesn't fit
 
 For exploratory spikes, prototype first, then backfill tests before the code is considered done. Code without tests is not done.
+
+## Output
+
+This skill writes no `.workspaces/` document — the tests and the code they drove are the artifact. Report the cycles completed, the behaviors now covered, and the suite's state.
