@@ -19,15 +19,13 @@ skills/
 
 Every `SKILL.md` ends with an `## Output` section declaring what it writes: a `.workspaces/<slug>/<ARTIFACT>.md` path in the target repo, or an explicit statement that it writes no file. `bin/check` errors if that declaration is missing.
 
-`SKILL.md` frontmatter:
+`SKILL.md` follows the [Agent Skills specification](https://agentskills.io/specification):
 
-- `name` (required) — the skill identifier (match the folder name).
-- `description` (required) — *when* to use it. Include concrete trigger phrases and keywords; this is what the agent matches against.
-- `version` (optional) — semantic version.
-- `user-invocable` (optional, default `true`) — set `false` to hide a skill from the `/` menu. Rarely wanted here: every skill in this repo is something you might type.
-- `disable-model-invocation` (optional, default `false`) — set `true` to stop the model from auto-invoking; the skill then runs only when invoked explicitly.
+- `name` (required) — 1–64 lowercase letters, numbers, and single internal hyphens; it must match the folder name.
+- `description` (required) — 1–1024 characters describing what the skill does and when to use it. Include concrete trigger phrases and keywords; this is what the agent matches against.
+- `license`, `compatibility`, `metadata`, and `allowed-tools` (optional) — the only other standard fields. Put versioning and other portable extensions under the string-to-string `metadata` map, for example `metadata: { version: "1.0.0" }`.
 
-(`user-invocable` / `disable-model-invocation` are Claude Code fields; other platforms ignore unknown frontmatter.)
+Do not add platform-specific frontmatter keys to canonical skills: strict Agent Skills validators reject unknown keys. `bin/check` enforces the standard fields and limits.
 
 ## Add a skill
 

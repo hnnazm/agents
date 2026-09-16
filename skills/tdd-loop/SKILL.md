@@ -1,7 +1,8 @@
 ---
 name: tdd-loop
 description: Use when implementing a feature or fix test-first — the red/green/refactor discipline. Triggers include "TDD", "test-driven", "write the test first", "add tests for", or any task with clear acceptance criteria to satisfy.
-version: 0.2.0
+metadata:
+  version: "0.2.0"
 ---
 
 # The TDD loop

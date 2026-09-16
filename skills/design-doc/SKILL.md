@@ -1,7 +1,8 @@
 ---
 name: design-doc
 description: Use when writing a technical design document for a feature or system — architecture, components, data model, tradeoffs, and a task breakdown. Triggers include "design doc", "technical design", "architecture", "how should we build this", "break into tasks".
-version: 0.1.0
+metadata:
+  version: "0.1.0"
 ---
 
 # Write a technical design doc

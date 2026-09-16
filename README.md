@@ -76,6 +76,10 @@ bin/sync [--copy] [--unlink] [--prune] [--all] [--dry-run] [--force] [--list] [p
 
 `README.md` and `example-*` files are docs/templates — never installed.
 
+## Agent Skills compliance
+
+Every directory under `skills/` follows the [Agent Skills specification](https://agentskills.io/specification): its `SKILL.md` has standard frontmatter, a compliant name matching its directory, and a non-empty description. `bin/check` enforces the local constraints, while CI validates every skill with the official `skills-ref` reference validator.
+
 ## Portability notes
 
 - Canonical artifacts are plain Markdown/JSON — no platform lock-in. `SKILL.md` is an open standard (agentskills.io) supported by Claude Code, Codex, and 30+ other tools.

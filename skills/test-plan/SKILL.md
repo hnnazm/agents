@@ -1,7 +1,8 @@
 ---
 name: test-plan
 description: Use when verifying an implementation against acceptance criteria — deriving a test plan, probing edge cases, and reporting an evidence-based pass/fail. Triggers include "test this", "QA", "verify the feature", "write a test plan", "does it meet the criteria".
-version: 0.1.0
+metadata:
+  version: "0.1.0"
 ---
 
 # Test planning & verification method

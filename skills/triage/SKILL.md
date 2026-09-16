@@ -1,7 +1,8 @@
 ---
 name: triage
 description: Use when handling an incoming bug report — reproducing, rating severity, hypothesizing root cause, and recommending action. Triggers include "triage this bug", "we have a bug", "users report", "is this a real issue", "how bad is this".
-version: 0.1.0
+metadata:
+  version: "0.1.0"
 ---
 
 # Bug triage method

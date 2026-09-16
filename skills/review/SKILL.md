@@ -1,7 +1,8 @@
 ---
 name: review
 description: Use when reviewing a code diff — "review this code", "review the diff/PR/MR", "check my changes", "look over this branch" — and for a deliberately thorough pass ("deep review", "review this carefully", anything security-sensitive or risky to merge). Runs a systematic correctness → contract → simplicity pass by default, or independent finder angles → adversarial verification → gap sweep on request. Reports findings with a verdict; never edits unless asked. Not for finding the cause of a known defect, and not for designing a test suite.
-version: 0.1.0
+metadata:
+  version: "0.1.0"
 ---
 
 # Code review

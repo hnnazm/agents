@@ -1,7 +1,8 @@
 ---
 name: threat-model
 description: Use when security-reviewing a change or designing a security-sensitive feature — systematic threat modeling and vulnerability hunting. Triggers include "security review", "threat model", "is this safe", "audit for vulnerabilities", or any change touching auth, untrusted input, secrets, or the network.
-version: 0.1.0
+metadata:
+  version: "0.1.0"
 ---
 
 # Threat modeling & security review method

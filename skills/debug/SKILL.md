@@ -1,7 +1,8 @@
 ---
 name: debug
 description: Use when hunting the cause of a defect — "debug this", "why is this failing", "find the root cause", "this test is flaky", "it worked before", "works locally but not in prod", an investigation into a pasted stack trace or error, or any symptom whose cause is unknown. Hypothesis-driven — reproduce or capture evidence, bound the search, test falsifiable mechanisms, confirm the causal chain, and fix at the defect. Not for deciding whether a bug is worth investigating in the first place, and not for designing the broader test suite around the fix.
-version: 0.1.0
+metadata:
+  version: "0.1.0"
 ---
 
 # Debug

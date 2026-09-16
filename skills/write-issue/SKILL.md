@@ -1,7 +1,8 @@
 ---
 name: write-issue
 description: Use when turning a rough request into a ready-to-paste tracker issue — "write a ticket", "create a Jira/GitLab/YouTrack issue", "draft a user story", "write a bug report", "spec out a task/spike/epic". Produces platform-agnostic markdown (INVEST, testable acceptance criteria) for any tracker. Not for code, PR descriptions, or commit messages.
-version: 0.3.0
+metadata:
+  version: "0.3.0"
 ---
 
 # Work item
