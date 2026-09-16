@@ -1,36 +1,28 @@
 # agents
 
-A single, portable, version-controlled home for my agent setup — **skills**,
-**prompts**, **subagents**, and **MCP servers** — that installs into any agent
-platform (Claude Code, Codex, Pi, …). Clone it on a new machine, run one
-command, and every agent I use has the same capabilities.
+A single, portable, version-controlled home for my agent setup — **skills**, **prompts**, **subagents**, and **MCP servers** — that installs into any agent platform (Claude Code, Codex, Pi, …). Clone it on a new machine, run one command, and every agent I use has the same capabilities.
 
 ## Idea
 
-Artifacts are stored **once** in a platform-neutral form. A small adapter file
-per platform (`platforms/<name>.conf`) says *where* each artifact goes for that
-platform. `bin/sync` reads those adapters and symlinks (or copies) the canonical
-files into each platform's config directory.
+Artifacts are stored **once** in a platform-neutral form. A small adapter file per platform (`platforms/<name>.conf`) says *where* each artifact goes for that platform. `bin/sync` reads those adapters and symlinks (or copies) the canonical files into each platform's config directory.
 
 ```
 canonical artifacts          adapters                installed into
 ──────────────────          ─────────               ──────────────
-skills/   ┐                 platforms/claude-code   ~/.claude/{skills,commands,agents}
-prompts/  ├─► bin/sync ───► platforms/codex     ──► ~/.codex/prompts
-agents/   ┤                 platforms/pi            ~/.pi/…
-mcp/      ┘                 (mcp = reference only)
+skills/   ┐                 platforms/claude-code   ~/.claude/{skills,commands}
+prompts/  ├─► bin/sync ───► platforms/codex     ──► ~/.codex/{skills,prompts}
+mcp/      ┘                 platforms/pi            ~/.pi/…
+                            (mcp = reference only)
 ```
 
-One source of truth. Edit a skill once; every platform sees the change
-(symlinks) or gets it on the next `bin/sync` (copies).
+One source of truth. Edit a skill once; every platform sees the change (symlinks) or gets it on the next `bin/sync` (copies).
 
 ## Layout
 
 ```
 .
-├── skills/          # Model-invoked capabilities (SKILL.md per folder)
+├── skills/          # Self-contained capabilities (SKILL.md per folder)
 ├── prompts/         # User-invoked slash commands (one .md each)
-├── agents/          # Subagent definitions (one .md each)
 ├── mcp/             # MCP server config fragments (reference only)
 ├── platforms/       # One .conf adapter per agent platform
 │   ├── claude-code.conf
@@ -54,16 +46,14 @@ bin/sync --dry-run   # preview what would be linked, change nothing
 bin/sync             # link artifacts into every detected platform
 ```
 
-By default `sync` only touches platforms it detects (e.g. `~/.claude` exists).
-Use `--all` to force every platform, or name one: `bin/sync claude-code`.
+By default `sync` only touches platforms it detects (e.g. `~/.claude` exists). Use `--all` to force every platform, or name one: `bin/sync claude-code`.
 
 ## Common tasks
 
 | Goal | Do this |
 |------|---------|
-| Add a skill | Copy `skills/example-skill/` → `skills/<name>/`, edit `SKILL.md`, run `bin/sync` |
+| Add a skill | Create `skills/<name>/SKILL.md` with `name` + `description` frontmatter and an `## Output` section, run `bin/sync` |
 | Add a prompt | Add `prompts/<name>.md`, run `bin/sync` |
-| Add a subagent | Add `agents/<name>.md`, run `bin/sync` |
 | Support a new platform | Add `platforms/<name>.conf` (copy an existing one), run `bin/sync <name>` |
 | Validate before installing | `bin/check` — lints frontmatter, references, name collisions |
 | Rename/delete an artifact | Rename it here, then `bin/sync --prune` to drop the dangling link |
@@ -76,8 +66,7 @@ Use `--all` to force every platform, or name one: `bin/sync claude-code`.
 bin/sync [--copy] [--unlink] [--prune] [--all] [--dry-run] [--force] [--list] [platform]
 ```
 
-- `--copy` — copy files instead of symlinking (default is symlink); stale copies
-  are detected and warned about, refresh with `--force`
+- `--copy` — copy files instead of symlinking (default is symlink); stale copies are detected and warned about, refresh with `--force`
 - `--unlink` — remove links this repo created (safe: skips anything not ours)
 - `--prune` — also remove dangling links from renamed/deleted artifacts
 - `--all` — sync every platform, not just detected ones
@@ -89,11 +78,7 @@ bin/sync [--copy] [--unlink] [--prune] [--all] [--dry-run] [--force] [--list] [p
 
 ## Portability notes
 
-- Canonical artifacts are plain Markdown/JSON — no platform lock-in. `SKILL.md`
-  is an open standard (agentskills.io) supported by Claude Code, Codex, and
-   30+ other tools.
-- Not every artifact maps to every platform natively (e.g. Codex has no
-  subagents — role files install as reference and the orchestrator prompts fall
-  back to adopting roles sequentially). Adapters map what fits and document the rest.
-- `bin/sync` and `bin/check` are dependency-free POSIX-ish Bash — no
-  `jq`/`python` required. Paths with spaces are not supported in `.conf` mappings.
+- Canonical artifacts are plain Markdown/JSON — no platform lock-in. `SKILL.md` is an open standard (agentskills.io) supported by Claude Code, Codex, and 30+ other tools.
+- Skills are self-contained: each carries its own templates and never reads a sibling, so an install that ships a subset still works. `bin/check` enforces this.
+- Not every artifact maps to every platform natively. Adapters map what fits and document the rest.
+- `bin/sync` and `bin/check` are dependency-free POSIX-ish Bash — no `jq`/`python` required. Paths with spaces are not supported in `.conf` mappings.
