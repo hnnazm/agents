@@ -13,7 +13,7 @@ This command runs in two modes separated by a hard stop.
 
 **Sections 0–1 are read-only.** Investigate and plan without touching anything: no file is created or edited, no scaffold is generated, no `PLAN.md` is written, nothing is staged, nothing is committed, no dependency is installed. Running tests and other read-only commands to establish a baseline is expected; changing state to make them pass is not. If a question can only be answered by mutating something, note it as an open risk in the plan instead.
 
-**Sections 2–6 run only after the user approves at the gate.** Then deliver working code, not only a plan: explicit phases, test-driven development, SOLID where it improves the design, and a history that is easy to review, revert, and bisect.
+**Sections 2–6 run only after the user approves at the gate.** After approval, write the approved plan to `PLAN.md` before any implementation work begins; then deliver working code, not only a plan: explicit phases, test-driven development, SOLID where it improves the design, and a history that is easy to review, revert, and bisect.
 
 ## 0. Establish context (read-only)
 - Read the repository instructions and relevant documentation.
@@ -39,18 +39,18 @@ For every phase, identify:
 Order phases so the project remains usable after every accepted phase. Put risky assumptions and end-to-end tracer behavior early. If the request is genuinely small, use one phase rather than inventing ceremony.
 
 ## 2. The gate
-Stop and ask the user, via `AskUserQuestion`, to choose:
+Stop and ask the user to choose; if the decision needs discussion or revision, use `charrette` to work it through before asking again:
 
 - **Proceed** — execute the plan as presented.
 - **Revise** — take their changes, restate the affected phases, and ask again. Still read-only.
 - **Stop** — end here. Write nothing, and say plainly that nothing was changed.
 
-Nothing below this line runs until the answer is *proceed*. The only exception is an explicit request for unattended execution in the original invocation, which pre-approves the plan; say that you are treating it as approved before continuing.
+Nothing below this line runs until the answer is *proceed*. The only exception is an explicit request for unattended execution in the original invocation, which pre-approves the plan; say that you are treating it as approved before continuing. Once the plan is approved, the first write must be `.workspaces/<slug>/PLAN.md`; no code, tests, scaffolding, dependency changes, staging, or commits happen before that file records the approved plan.
 
 Treat the approved plan as the scope boundary from here on. Do not silently add features, broaden refactors, change public behavior, or choose a materially different design. If repository evidence requires a deviation, stop, explain the evidence and the tradeoff, revise the affected phase, and get agreement before proceeding.
 
-## 3. Record the plan, then execute each phase with TDD
-First write the approved plan to `.workspaces/<slug>/PLAN.md` in the target repo, where `<slug>` names the change in kebab-case. Create the directory if it doesn't exist. Record the phases as approved, the mode (greenfield/brownfield), the baseline test state, and any assumptions the user accepted. Keep it current: as each phase is accepted, append its outcome, verification evidence, and commit hash, so an interrupted session can resume from the file.
+## 3. Record the approved plan before any implementation work, then execute each phase with TDD
+First, before writing tests, production code, scaffolding, dependency changes, staged files, or commits, write the approved plan to `.workspaces/<slug>/PLAN.md` in the target repo, where `<slug>` names the change in kebab-case. Create the directory if it doesn't exist. Record the phases as approved, the mode (greenfield/brownfield), the baseline test state, and any assumptions the user accepted. Keep it current: as each phase is accepted, append its outcome, verification evidence, and commit hash, so an interrupted session can resume from the file.
 
 For each behavior, perform a complete **Red → Green → Refactor** cycle before starting the next:
 
