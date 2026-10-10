@@ -1,0 +1,13 @@
+{
+  "command": "npx",
+  "args": [
+    "-y",
+    "chrome-devtools-mcp@latest",
+    "--no-usage-statistics"
+  ],
+  "env": {
+    "CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS": "1"
+  },
+  "enabled": false,
+  "description": "Inspect and automate Chrome DevTools: navigation, DOM/runtime evaluation, network, console, performance, memory, and screenshots."
+}

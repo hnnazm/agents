@@ -1,0 +1,12 @@
+{
+  "command": "npx",
+  "args": [
+    "-y",
+    "@drawio/mcp@latest"
+  ],
+  "env": {
+    "DRAWIO_BASE_URL": "${DRAWIO_BASE_URL}"
+  },
+  "enabled": false,
+  "description": "Official draw.io MCP: open and edit diagrams from XML, CSV, or Mermaid; search shape libraries; inspect and update local .drawio pages."
+}

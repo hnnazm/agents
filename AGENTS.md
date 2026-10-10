@@ -8,7 +8,7 @@ This repo is the portable, centralized store for my agent setup. It is consumed 
 - **Artifact kinds (flat, top-level):**
   - `skills/<name>/SKILL.md` — self-contained capabilities. The unit of this repo.
   - `prompts/<name>.md` — user-invoked slash commands.
-  - `mcp/<name>.json` — MCP server config fragments (reference, not synced).
+  - `mcp/<name>.json` — one MCP server fragment; adapters generate harness-specific global MCP config from these fragments.
 - **Adding a platform = adding a `platforms/<name>.conf`.** Never hardcode a platform path in `bin/sync`; the script is generic and driven by the adapters.
 - **No secrets in git.** MCP tokens / API keys go in untracked `*.local` files or the environment. See `.gitignore`.
 - **`README.md` and `example-*` files inside `skills/`, `prompts/`, `mcp/` are docs/templates only** — `bin/sync` skips them, so they are never installed into a platform.

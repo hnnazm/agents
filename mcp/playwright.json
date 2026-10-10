@@ -1,0 +1,9 @@
+{
+  "command": "npx",
+  "args": [
+    "-y",
+    "@playwright/mcp@latest"
+  ],
+  "enabled": false,
+  "description": "Browser automation, page interaction, screenshots, accessibility snapshots, and Playwright code generation."
+}

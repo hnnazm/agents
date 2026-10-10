@@ -9,10 +9,9 @@ Artifacts are stored **once** in a platform-neutral form. A small adapter file p
 ```
 canonical artifacts          adapters                installed into
 ──────────────────          ─────────               ──────────────
-skills/   ┐                 platforms/claude-code   ~/.claude/{skills,commands}
-prompts/  ├─► bin/sync ───► platforms/codex     ──► ~/.codex/{skills,prompts}
-mcp/      ┘                 platforms/pi            ~/.pi/…
-                            (mcp = reference only)
+skills/   ┐                 platforms/claude-code   ~/.config/claude/{skills,commands}, ~/.mcp.json
+prompts/  ├─► bin/sync ───► platforms/codex     ──► ~/.config/codex/{skills,prompts}, config.toml
+mcp/      ┘                 platforms/pi            ~/.config/pi/agent/{skills,prompts,mcp.json}
 ```
 
 One source of truth. Edit a skill once; every platform sees the change (symlinks) or gets it on the next `bin/sync` (copies).
@@ -23,7 +22,7 @@ One source of truth. Edit a skill once; every platform sees the change (symlinks
 .
 ├── skills/          # Self-contained capabilities (SKILL.md per folder)
 ├── prompts/         # User-invoked slash commands (one .md each)
-├── mcp/             # MCP server config fragments (reference only)
+├── mcp/             # One MCP server fragment per .json; sync generates platform config
 ├── platforms/       # One .conf adapter per agent platform
 │   ├── claude-code.conf
 │   ├── codex.conf
@@ -85,4 +84,4 @@ Every directory under `skills/` follows the [Agent Skills specification](https:/
 - Canonical artifacts are plain Markdown/JSON — no platform lock-in. `SKILL.md` is an open standard (agentskills.io) supported by Claude Code, Codex, and 30+ other tools.
 - Skills are self-contained: each carries its own templates and never reads a sibling, so an install that ships a subset still works. `bin/check` enforces this.
 - Not every artifact maps to every platform natively. Adapters map what fits and document the rest.
-- `bin/sync` and `bin/check` are dependency-free POSIX-ish Bash — no `jq`/`python` required. Paths with spaces are not supported in `.conf` mappings.
+- `bin/check` is dependency-free POSIX-ish Bash. `bin/sync` uses POSIX-ish Bash for normal link/copy mappings and requires `python3` only for generated MCP config mappings. Paths with spaces are not supported in `.conf` mappings.

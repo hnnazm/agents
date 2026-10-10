@@ -12,6 +12,7 @@ platforms/*.local.conf
 *.local
 .env
 .env.*
+!.env.example
 secrets/
 
 # Agent-team working artifacts (per-initiative scratch; lives in the target repo)

@@ -1,0 +1,9 @@
+{
+  "command": "uvx",
+  "args": [
+    "mcp-grafana",
+    "--disable-write"
+  ],
+  "enabled": false,
+  "description": "Grafana observability: search dashboards/datasources, query metrics/logs/traces, inspect alerts and folders. Write tools disabled."
+}

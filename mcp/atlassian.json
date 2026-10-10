@@ -1,0 +1,5 @@
+{
+  "url": "https://mcp.atlassian.com/v1/mcp",
+  "enabled": false,
+  "description": "Atlassian Cloud MCP for Jira and Confluence: search, read, and interact with issues, spaces, pages, and related work items via OAuth."
+}

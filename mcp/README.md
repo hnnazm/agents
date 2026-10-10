@@ -1,16 +1,29 @@
 # mcp/
 
-MCP (Model Context Protocol) server definitions — each `.json` is the fragment
-that goes under a platform's `mcpServers` config. One file per server.
+MCP (Model Context Protocol) server definitions are stored as one JSON fragment per server. `bin/sync` builds each harness' global config from these fragments.
 
-Unlike skills/prompts/agents, these are **reference fragments, not symlinked.**
-MCP wiring differs per platform (Claude Code reads `~/.claude.json` or a project
-`.mcp.json`; Codex reads `~/.codex/config.toml` as TOML), so `bin/sync` does not
-install them. Copy the relevant fragment into the platform's config, or wire it
-up per project.
+## Fragment format
 
-**Secrets:** never commit tokens. Reference an environment variable in the JSON
-(e.g. `${EXAMPLE_API_KEY}`) and set it in your shell, or keep a machine-local
-`*.local` copy (gitignored).
+Each `mcp/<server>.json` file is the server object that belongs under `mcpServers.<server>`:
 
-See `example-mcp.json`.
+```json
+{
+  "command": "npx",
+  "args": ["-y", "some-mcp-server"],
+  "env": { "TOKEN": "${TOKEN}" },
+  "enabled": false,
+  "description": "What this server provides."
+}
+```
+
+The server name comes from the filename. Keep secrets out of fragments; reference environment variables and put local/default values in `.env` or `.env.example`.
+
+## Generated targets
+
+Platform adapters choose which fragments to include and which output format to generate:
+
+- Pi: all fragments → `$XDG_CONFIG_HOME/pi/agent/mcp.json`
+- Claude Code: selected JSON fragments → `~/.mcp.json`
+- Codex: selected fragments converted to TOML → `$XDG_CONFIG_HOME/codex/config.toml`
+
+Run `bin/sync --dry-run` to preview, then `bin/sync` to regenerate installed MCP configs.

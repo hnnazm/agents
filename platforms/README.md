@@ -9,22 +9,24 @@ Plain text. Blank lines and `#` comments are ignored. Two kinds of lines:
 ```
 # detect: <path>          # if this path exists, the platform is "detected"
 
-<source>  <target-dir>  [link|copy]
+<source>  <target>  [link|copy|mcp-json|mcp-toml]  [mcp-fragments/options...]
 ```
 
-- `<source>` — a directory in this repo (e.g. `skills`, `prompts`).
-- `<target-dir>` — where its entries are installed. A leading `~` expands to your home directory; `$XDG_CONFIG_HOME` expands to that variable or `~/.config` when unset.
-- mode (optional) — `link` (default) or `copy` for that mapping. The global `--copy` flag overrides everything to copy.
+- `<source>` — a directory in this repo (e.g. `skills`, `prompts`, `mcp`) or an exact file.
+- `<target>` — for a directory source with `link`/`copy`, where its entries are installed; for a file source or MCP generator mode, the exact target file. A leading `~` expands to your home directory; `$XDG_CONFIG_HOME` expands to that variable or `~/.config` when unset.
+- mode (optional) — `link` (default), `copy`, `mcp-json`, or `mcp-toml`. The global `--copy` flag overrides only normal link/copy mappings.
 
-`bin/sync` installs each **entry inside** `<source>` (each skill folder, each prompt file) into `<target-dir>`, skipping `README.md` and hidden files. So a platform's own native files in that directory are left untouched.
+For directory sources with `link`/`copy`, `bin/sync` installs each **entry inside** `<source>` (each skill folder, each prompt file) into `<target>`, skipping `README.md` and hidden files. So a platform's own native files in that directory are left untouched. For file sources, `bin/sync` installs that one file to the exact target path.
+
+For `mcp-json` and `mcp-toml`, `<source>` is the `mcp/` fragment directory and `<target>` is the generated platform config. Pass `all` to include every `mcp/*.json` fragment, or list fragment names without `.json`; pass `drop=field1,field2` to omit fields from generated JSON, e.g. `mcp ~/.mcp.json mcp-json sonarqube drop=enabled`.
 
 `# detect:` drives auto-selection: with no arguments, `bin/sync` only syncs platforms whose detect path exists on this machine. `--all` overrides.
 
 ## Included adapters
 
-- `claude-code.conf` — skills and prompts into `~/.claude`.
-- `codex.conf` — skills and prompts into `~/.codex`.
-- `pi.conf` — **template**; paths are placeholders, verify before enabling.
+- `claude-code.conf` — skills and prompts into `~/.config/claude`, plus generated `~/.mcp.json`.
+- `codex.conf` — skills and prompts into `~/.config/codex`, plus generated `config.toml`.
+- `pi.conf` — skills, prompts, and generated MCP config into `$XDG_CONFIG_HOME/pi/agent`.
 
 ## Add a platform
 

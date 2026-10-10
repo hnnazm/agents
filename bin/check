@@ -10,7 +10,7 @@
 #   - markdown is not hard wrapped (warning)
 #   - prompts/*.md have a description
 #   - no name collisions across skills + prompts (they share the / menu)
-#   - platform confs: mapped source dirs exist in the repo
+#   - platform confs: mapped source dirs/files and named MCP fragments exist in the repo
 #   - bash -n on bin/sync and bin/check
 #
 set -uo pipefail
@@ -147,9 +147,20 @@ for conf in platforms/*.conf; do
   while IFS= read -r line; do
     line="${line%%#*}"
     set -- $line
-    src="${1:-}"; tgt="${2:-}"
+    src="${1:-}"; tgt="${2:-}"; mode="${3:-link}"
+    [ $# -ge 3 ] && shift 3 || true
     [ -n "$src" ] && [ -n "$tgt" ] || continue
-    [ -d "$src" ] || err "$conf: mapping source '$src' is not a directory in this repo"
+    [ -d "$src" ] || [ -f "$src" ] || err "$conf: mapping source '$src' is not a file or directory in this repo"
+    case "$mode" in
+      mcp-json|mcp-toml)
+        [ -d "$src" ] || { err "$conf: MCP mapping source '$src' must be a directory"; continue; }
+        for token in "$@"; do
+          case "$token" in
+            all|'*'|drop=*) continue ;;
+            *) [ -f "$src/$token.json" ] || err "$conf: MCP fragment '$src/$token.json' does not exist" ;;
+          esac
+        done ;;
+    esac
   done < "$conf"
 done
 
