@@ -27,7 +27,7 @@ Use $ARGUMENTS to inject whatever the user typed after the command.
 ```bash
 cp prompts/example-prompt.md prompts/my-command.md
 $EDITOR prompts/my-command.md
-bin/sync
+scripts/sync
 ```
 
 ## Portability
@@ -37,4 +37,4 @@ Markdown prompts are the common denominator across platforms:
 - Claude Code reads them from `~/.claude/commands/`.
 - Codex reads them from `~/.codex/prompts/`.
 
-`bin/sync` links this directory into each. Advanced, platform-specific frontmatter may be ignored by platforms that don't understand it — keep the body useful as plain instructions.
+`scripts/sync` links this directory into each. Advanced, platform-specific frontmatter may be ignored by platforms that don't understand it — keep the body useful as plain instructions.

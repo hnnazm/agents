@@ -11,7 +11,7 @@
 #   - prompts/*.md have a description
 #   - no name collisions across skills + prompts (they share the / menu)
 #   - platform confs: mapped source dirs/files and named MCP fragments exist in the repo
-#   - bash -n on bin/sync and bin/check
+#   - bash -n on scripts/sync and scripts/check
 #
 set -uo pipefail
 
@@ -165,7 +165,7 @@ for conf in platforms/*.conf; do
 done
 
 # --- shell syntax ----------------------------------------------------------
-for s in bin/sync bin/check; do
+for s in scripts/sync scripts/check; do
   bash -n "$s" 2>/dev/null || err "$s: bash syntax error (bash -n failed)"
 done
 

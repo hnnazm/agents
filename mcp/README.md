@@ -1,6 +1,6 @@
 # mcp/
 
-MCP (Model Context Protocol) server definitions are stored as one JSON fragment per server. `bin/sync` builds each harness' global config from these fragments.
+MCP (Model Context Protocol) server definitions are stored as one JSON fragment per server. `scripts/sync` builds each harness' global config from these fragments.
 
 ## Fragment format
 
@@ -26,4 +26,4 @@ Platform adapters choose which fragments to include and which output format to g
 - Claude Code: selected JSON fragments → `~/.mcp.json`
 - Codex: selected fragments converted to TOML → `$XDG_CONFIG_HOME/codex/config.toml`
 
-Run `bin/sync --dry-run` to preview, then `bin/sync` to regenerate installed MCP configs.
+Run `scripts/sync --dry-run` to preview, then `scripts/sync` to regenerate installed MCP configs.

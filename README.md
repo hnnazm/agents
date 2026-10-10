@@ -4,17 +4,17 @@ A single, portable, version-controlled home for my agent setup — **skills**, *
 
 ## Idea
 
-Artifacts are stored **once** in a platform-neutral form. A small adapter file per platform (`platforms/<name>.conf`) says *where* each artifact goes for that platform. `bin/sync` reads those adapters and symlinks (or copies) the canonical files into each platform's config directory.
+Artifacts are stored **once** in a platform-neutral form. A small adapter file per platform (`platforms/<name>.conf`) says *where* each artifact goes for that platform. `scripts/sync` reads those adapters and symlinks (or copies) the canonical files into each platform's config directory.
 
 ```
 canonical artifacts          adapters                installed into
 ──────────────────          ─────────               ──────────────
 skills/   ┐                 platforms/claude-code   ~/.config/claude/{skills,commands}, ~/.mcp.json
-prompts/  ├─► bin/sync ───► platforms/codex     ──► ~/.config/codex/{skills,prompts}, config.toml
+prompts/  ├─► scripts/sync ───► platforms/codex     ──► ~/.config/codex/{skills,prompts}, config.toml
 mcp/      ┘                 platforms/pi            ~/.config/pi/agent/{skills,prompts,mcp.json}
 ```
 
-One source of truth. Edit a skill once; every platform sees the change (symlinks) or gets it on the next `bin/sync` (copies).
+One source of truth. Edit a skill once; every platform sees the change (symlinks) or gets it on the next `scripts/sync` (copies).
 
 ## Layout
 
@@ -27,8 +27,8 @@ One source of truth. Edit a skill once; every platform sees the change (symlinks
 │   ├── claude-code.conf
 │   ├── codex.conf
 │   └── pi.conf
-├── bin/sync         # Install/refresh artifacts into each platform
-├── bin/check        # Lint artifacts (frontmatter, references, collisions)
+├── scripts/sync         # Install/refresh artifacts into each platform
+├── scripts/check        # Lint artifacts (frontmatter, references, collisions)
 └── AGENTS.md        # Conventions for anyone (human or agent) editing this repo
 ```
 
@@ -40,29 +40,29 @@ Each artifact directory has its own `README.md` describing the format.
 git clone <this-repo> ~/agent
 cd ~/agent
 
-bin/sync --list      # show platforms and which are detected on this machine
-bin/sync --dry-run   # preview what would be linked, change nothing
-bin/sync             # link artifacts into every detected platform
+scripts/sync --list      # show platforms and which are detected on this machine
+scripts/sync --dry-run   # preview what would be linked, change nothing
+scripts/sync             # link artifacts into every detected platform
 ```
 
-By default `sync` only touches platforms it detects (e.g. `~/.claude` exists). Use `--all` to force every platform, or name one: `bin/sync claude-code`.
+By default `sync` only touches platforms it detects (e.g. `~/.claude` exists). Use `--all` to force every platform, or name one: `scripts/sync claude-code`.
 
 ## Common tasks
 
 | Goal | Do this |
 |------|---------|
-| Add a skill | Create `skills/<name>/SKILL.md` with `name` + `description` frontmatter and an `## Output` section, run `bin/sync` |
-| Add a prompt | Add `prompts/<name>.md`, run `bin/sync` |
-| Support a new platform | Add `platforms/<name>.conf` (copy an existing one), run `bin/sync <name>` |
-| Validate before installing | `bin/check` — lints frontmatter, references, name collisions |
-| Rename/delete an artifact | Rename it here, then `bin/sync --prune` to drop the dangling link |
-| Copy instead of link | `bin/sync --copy` (good for machines without symlinks) |
-| Remove what was installed | `bin/sync --unlink` (only removes links pointing back here) |
+| Add a skill | Create `skills/<name>/SKILL.md` with `name` + `description` frontmatter and an `## Output` section, run `scripts/sync` |
+| Add a prompt | Add `prompts/<name>.md`, run `scripts/sync` |
+| Support a new platform | Add `platforms/<name>.conf` (copy an existing one), run `scripts/sync <name>` |
+| Validate before installing | `scripts/check` — lints frontmatter, references, name collisions |
+| Rename/delete an artifact | Rename it here, then `scripts/sync --prune` to drop the dangling link |
+| Copy instead of link | `scripts/sync --copy` (good for machines without symlinks) |
+| Remove what was installed | `scripts/sync --unlink` (only removes links pointing back here) |
 
 ## Sync options
 
 ```
-bin/sync [--copy] [--unlink] [--prune] [--all] [--dry-run] [--force] [--list] [platform]
+scripts/sync [--copy] [--unlink] [--prune] [--all] [--dry-run] [--force] [--list] [platform]
 ```
 
 - `--copy` — copy files instead of symlinking (default is symlink); stale copies are detected and warned about, refresh with `--force`
@@ -77,11 +77,11 @@ bin/sync [--copy] [--unlink] [--prune] [--all] [--dry-run] [--force] [--list] [p
 
 ## Agent Skills compliance
 
-Every directory under `skills/` follows the [Agent Skills specification](https://agentskills.io/specification): its `SKILL.md` has standard frontmatter, a compliant name matching its directory, and a non-empty description. `bin/check` enforces the local constraints, while CI validates every skill with the official `skills-ref` reference validator.
+Every directory under `skills/` follows the [Agent Skills specification](https://agentskills.io/specification): its `SKILL.md` has standard frontmatter, a compliant name matching its directory, and a non-empty description. `scripts/check` enforces the local constraints, while CI validates every skill with the official `skills-ref` reference validator.
 
 ## Portability notes
 
 - Canonical artifacts are plain Markdown/JSON — no platform lock-in. `SKILL.md` is an open standard (agentskills.io) supported by Claude Code, Codex, and 30+ other tools.
-- Skills are self-contained: each carries its own templates and never reads a sibling, so an install that ships a subset still works. `bin/check` enforces this.
+- Skills are self-contained: each carries its own templates and never reads a sibling, so an install that ships a subset still works. `scripts/check` enforces this.
 - Not every artifact maps to every platform natively. Adapters map what fits and document the rest.
-- `bin/check` is dependency-free POSIX-ish Bash. `bin/sync` uses POSIX-ish Bash for normal link/copy mappings and requires `python3` only for generated MCP config mappings. Paths with spaces are not supported in `.conf` mappings.
+- `scripts/check` is dependency-free POSIX-ish Bash. `scripts/sync` uses POSIX-ish Bash for normal link/copy mappings and requires `python3` only for generated MCP config mappings. Paths with spaces are not supported in `.conf` mappings.

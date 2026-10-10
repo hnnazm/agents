@@ -16,6 +16,6 @@ jobs:
           python -m pip install --quiet "git+https://github.com/agentskills/agentskills.git#subdirectory=skills-ref"
           for skill in skills/*/; do skills-ref validate "$skill"; done
       - name: Lint artifacts
-        run: bin/check
+        run: scripts/check
       - name: Sync dry-run (all platforms)
-        run: bin/sync --all --dry-run
+        run: scripts/sync --all --dry-run
