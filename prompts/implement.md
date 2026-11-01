@@ -69,6 +69,8 @@ Do not write all tests first and implementation later: bulk tests verify *imagin
 
 At the end of each phase, run its agreed verification step and show the evidence: the command or scenario, the actual result, and any relevant before/after behavior. Verification must exercise the promised observable behavior — a compile or a mocked internal interaction is insufficient when the behavior can be tested directly.
 
+Once the relevant tests pass, clean up the phase's agent-authored diff before the checkpoint and any commit. If a `cleanup` skill is available, use it; otherwise remove session-context leakage, debug leftovers, and unrelated agent changes, and check that tests guard the underlying rule. Preserve the user's work and the approved scope. Re-run relevant tests and phase verification after cleanup; report failures or blockers instead of treating the phase as verified.
+
 Then present a **phase checkpoint** with the agreed outcome, files or interfaces changed, verification evidence, deviations (or `none`), and the next phase. Ask the user to choose **Accept / Revise / Stop**. On *Revise*, stay in the current phase, agree the adjustment, and repeat its TDD and verification. On *Stop*, start no further work and make no further commits. Do not commit the phase or begin the next one until it is accepted; under pre-approved unattended execution, the agreed acceptance criterion and successful verification act as the gate.
 
 ## 4. Apply SOLID pragmatically
