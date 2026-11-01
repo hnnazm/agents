@@ -45,4 +45,5 @@ Filenames are uppercase and named for the *document*, not the skill — so two s
 | `review` | `REVIEW.md` | standard pass by default; `--deep` runs finder angles → adversarial verify → gap sweep |
 | `tdd-loop` | — | the tests and the code are the artifact |
 | `cleanup` | — | cleans agent-authored changes after tests pass and before committing |
+| `git-workflow` | — | the clone layout and the commits are the artifact |
 | `/implement` | `PLAN.md` | written only after the approval gate; the code and its commits are the real output |
