@@ -24,9 +24,9 @@ For `mcp-json` and `mcp-toml`, `<source>` is the `mcp/` fragment directory and `
 
 ## Included adapters
 
-- `claude-code.conf` — skills and prompts into `~/.config/claude`, plus generated `~/.mcp.json`.
+- `claude-code.conf` — skills and prompts into `~/.claude`, plus generated `~/.mcp.json`.
 - `codex.conf` — skills and prompts into `~/.config/codex`, plus generated `config.toml`.
-- `pi.conf` — skills, prompts, and generated MCP config into `$XDG_CONFIG_HOME/pi/agent`.
+- `pi.conf` — skills, prompts, and generated MCP config into `~/.pi/agent`.
 
 ## Add a platform
 
