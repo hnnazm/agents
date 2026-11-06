@@ -17,7 +17,7 @@ While you work, your context is full of the task: the ticket ID, the one example
 
 1. **Establish a green baseline.** Run the relevant tests first. If they fail or cannot run, report the evidence and resolve or explicitly disclose the blocker; do not claim cleanup is verified or commit a failing change.
 2. **Get the full diff, including new files.** Inspect `git diff HEAD` and `git status --short`, reading relevant untracked files as well. For already committed task changes, identify the appropriate base branch or commit rather than assuming it is named `main`. Distinguish your changes from the user's existing work; never alter or revert their work without permission.
-3. **Go through every check, in order,** against your added or modified lines. If you notice a problem in pre-existing code, list it in the report instead of fixing it; it belongs in a separate change. Broader fixes require the user's agreement when they exceed the approved scope.
+3. **Read the surrounding context, then go through every check in order,** against your added or modified lines. For every change, read the relevant code, tests, callers, siblings, contracts, and artifact sections — not only the diff — to identify the system's enduring rule, local conventions, and the reader or caller it serves. For prose, templates, docs, and prompts, this also means matching the artifact's voice and audience. Derive the current rule and its rationale before editing, and carry that framing across related changed files. If you notice a problem in pre-existing code, list it in the report instead of fixing it; it belongs in a separate change. Broader fixes require the user's agreement when they exceed the approved scope.
 4. **Re-run the relevant tests** after your edits. If verification fails or cannot run, report it and do not claim the cleanup is verified.
 5. **Report** the cleanup and verification. Commit only if separately authorized by the user or the invoking workflow; this skill alone does not authorize a commit.
 
@@ -31,11 +31,11 @@ Each check has the same shape: **Look for** (what to search for), **Why** (what 
 - **Why:** these point to a system the reader may not be able to open, which may be migrated or deleted, and which describes a moment in history rather than the code as it is now.
 - **Do:** delete the reference. If the comment carried a real reason, rewrite it to state that reason directly (`// mobile clients sort by createdAt`). The ticket ID goes in the branch name, commit message and PR description. Leave alone anything that only looks like a ticket key: standards IDs (UTF-8, RFC-7231, CVE IDs), and keys that are part of code by team convention (migration names, feature-flag keys). Grep how existing code handles them if you're unsure.
 
-### 2. Journal and conversation comments
+### 2. Change-history and conversation language
 
-- **Look for:** comments that describe the change instead of the code ("fixed", "added for", "previously", "now returns", "no longer"), or that refer to the conversation ("as requested", "per the user", "per review").
-- **Why:** they're only true at the moment of the commit. Git history already records what changed; a comment should explain what's true now.
-- **Do:** rewrite the comment to describe current behavior or the reason behind it, or delete it. Delete comments that just restate the code. Keep comments that explain *why* non-obvious code is the way it is.
+- **Look for:** comments, documentation, template instructions, prompts, user-facing strings, or names that narrate the patch instead of stating the end state ("fixed", "added for", "previously", "now returns", "no longer", "moved to", "there is no separate … section"), or that refer to the conversation ("as requested", "per the user", "per review").
+- **Why:** they are only true at the moment of the change. Git history already records what changed; durable prose should explain the behavior, structure, or reason a reader needs now. In a template or prompt, migration language makes a rule sound like an exception layered over an older shape rather than the artifact's deliberate design.
+- **Do:** read the surrounding artifact before rewriting. State the enduring rule positively, in the voice and level of detail that fit the file, then give the reader the reason only where it helps them apply the rule. Write it as though this had always been the intended design: `State the observed behavior in Summary; make the intended behavior a testable acceptance criterion`, not `Expected and actual results no longer have their own sections`. Delete comments that just restate the code; keep comments that explain *why* non-obvious code is the way it is.
 
 ### 3. Names that describe history
 
