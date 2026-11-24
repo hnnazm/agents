@@ -1,0 +1,16 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "llama.cpp": {
+      "modelOverrides": {
+        "Qwen/Qwen2.5-Coder-14B-Instruct-GGUF:Q4_K_M": {
+          "maxTokens": 8192
+        },
+        "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q4_K_M": {
+          "contextWindow": 131072,
+          "maxTokens": 8192
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "compaction": {
+    "modelOverrides": {
+      "llama.cpp/Qwen/Qwen2.5-Coder-14B-Instruct-GGUF:Q4_K_M": {
+        "reserveTokens": 8192
+      },
+      "llama.cpp/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q4_K_M": {
+        "reserveTokens": 8192
+      }
+    }
+  },
+  "lastChangelogVersion": "1.6.0",
+  "hideThinkingBlock": false,
+  "tuiMode": "regular"
+}
