@@ -22,11 +22,13 @@ For `mcp-json` and `mcp-toml`, `<source>` is the `mcp/` fragment directory and `
 
 `# detect:` drives auto-selection: with no arguments, `scripts/sync` only syncs platforms whose detect path exists on this machine. `--all` overrides.
 
+Platform settings files use the same file-source form, for example `settings/pi/settings.json ~/.pi/agent/settings.json link`.
+
 ## Included adapters
 
-- `claude-code.conf` — skills and prompts into `~/.claude`, plus generated `~/.mcp.json`.
+- `claude-code.conf` — skills and prompts into `~/.claude`, settings and keybindings, plus generated `~/.mcp.json`.
 - `codex.conf` — skills and prompts into `~/.config/codex`, plus generated `config.toml`.
-- `pi.conf` — skills, prompts, and generated MCP config into `~/.pi/agent`.
+- `pi.conf` — skills, prompts, settings, keybindings, models, and generated MCP config into `~/.pi/agent`.
 
 ## Add a platform
 
