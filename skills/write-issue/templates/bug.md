@@ -1,11 +1,11 @@
 <!--
-BUG TEMPLATE — something is broken and must be fixed. The essentials are: steps to reproduce, expected result, actual result, environment. Without reliable repro steps, ask before drafting.
+BUG TEMPLATE — something is broken and must be fixed. Capture reliable reproduction steps, the actual result, the expected result, and the environment. State the actual result in the Summary and the expected result in the Acceptance Criteria. Without reliable repro steps, ask before drafting.
 -->
 
 # <what is broken, in one line>
 
 ## Summary
-<!-- One or two sentences: what is wrong and the user-visible impact. -->
+<!-- State the broken behavior and its user-visible impact, including what the steps below produce. Include exact error text, status codes, or payloads. -->
 
 ## Environment
 <!-- Where it reproduces. Include only what is relevant. -->
@@ -22,12 +22,6 @@ BUG TEMPLATE — something is broken and must be fixed. The essentials are: step
 2. <step>
 3. <step>
 
-## Expected Result
-<!-- What should happen. -->
-
-## Actual Result
-<!-- What actually happens, including exact error text or status codes. -->
-
 ## Evidence
 <!-- Logs, stack trace, screenshots, request/response payloads, correlation IDs. Attach files in the tracker; reference them here. Keep any > TODO: marker OUTSIDE the fence below: inside a code block it is not a marker any more, just text, and it ships unnoticed. -->
 
@@ -43,9 +37,9 @@ BUG TEMPLATE — something is broken and must be fixed. The essentials are: step
 - Impact: <who is affected, how many, is there a workaround?>
 
 ## Acceptance Criteria
-<!-- Numbered, so each can be cited when the fix is verified. -->
+<!-- Numbered, so each can be cited when the fix is verified. Start with the expected behavior that the steps above must produce, stated observably. -->
 
-1. The steps above no longer reproduce the defect; the expected result occurs.
+1. Following the steps above produces <the expected observable result: status, stored value, visible state>.
 2. A regression test covers this scenario.
 3. <any related edge case that must also hold>
 

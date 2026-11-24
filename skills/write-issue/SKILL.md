@@ -26,7 +26,7 @@ One request can need more than one item — see **Multiple items** below.
 1. **Classify.** Infer the type from the table above. Invoked with no detail, ask what to capture.
 2. **Ask once.** Everything needed from the user goes in a *single* round: an ambiguous type ("fix the slow dashboard" — Bug, or performance Task?), the type's essentials, and every unknown with its proposed answer (see **Handling unknowns**). Never drip-feed questions across turns. The essentials cannot be invented, and they alone block drafting:
    - *Story* — persona, capability wanted, benefit (why), ≥ 1 acceptance criterion.
-   - *Bug* — steps to reproduce, expected vs actual result, environment.
+   - *Bug* — steps to reproduce, expected vs actual result, and environment. Capture the actual result in *Summary* and express the expected result as the first, testable *Acceptance Criterion*.
    - *Task* — the objective and how "done" is judged.
    - *Spike* — the question(s) to answer and the timebox.
    - *Epic* — the outcome and how success is measured.

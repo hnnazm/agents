@@ -154,7 +154,7 @@ Rules for using one:
 ## Bug-report standards
 
 - **Reproduction is the deliverable.** Numbered, minimal, deterministic steps. A bug that cannot be reproduced cannot be verified as fixed.
-- **Expected vs Actual must be explicit and specific** — include exact error text, status codes, and payloads.
+- **Expected vs Actual must be explicit and specific** — state the actual result in *Summary*, including exact error text, status codes, and payloads; state the expected result as the first testable *Acceptance Criterion*. This connects the observed failure to its user impact and makes the intended behavior part of the verification contract.
 - **Environment** — version/build, platform, and any account/role specificity.
 - **Evidence** — logs, stack traces, screenshots, correlation IDs.
 - **Severity ≠ Priority.** Severity is technical/user impact (blocker → minor); Priority is scheduling urgency and is usually the tracker's own field. State severity and impact (reach + workaround) in the body.
@@ -244,7 +244,7 @@ Each of these produces an item that survives a casual read and fails in use. The
   - **Instead:** every criterion names something specific to *this* change that a reviewer could check without asking the author.
 
 - **The umbrella bug.** One ticket collecting several defects because they surfaced together or share a screen. It cannot be reproduced as a unit, verified as fixed, or closed while any part remains.
-  - **Tell:** repro steps containing "also", or an expected result with more than one clause.
+  - **Tell:** repro steps containing "also", or a summary describing more than one failure.
   - **Instead:** one defect per bug, each with its own repro and regression test. Link them if they share a cause.
 
 - **The item that lives in its comments.** The description goes stale while the real decisions accumulate in a thread, so the item no longer states current truth and every reader has to reconstruct it.
@@ -259,7 +259,7 @@ Each of these produces an item that survives a casual read and fails in use. The
 - [ ] Story has a real "so that" benefit — outside the capability, not a restatement of it — and a specific persona (or it is correctly a task).
 - [ ] Story voice appears only on a story — no `As a … I want … so that …` on a task, spike, or epic; a task's reason sits in *Objective / Why*.
 - [ ] The why section reads for a non-technical stakeholder — no class/service/library names or unexplained jargon; any technical term is translated into risk, cost, time, reliability, compliance, or user impact.
-- [ ] Behavior is stated once, in Acceptance Criteria; narrative sections carry background/constraints only.
+- [ ] The intended behavior is stated once, in Acceptance Criteria; narrative sections carry background and constraints, and a bug's Summary records the observed behavior and its impact.
 - [ ] The item specifies *what* and *why*, not *how* — constraints the team must honor are recorded; design decisions the team should make (routes, schemas, libraries, file-level plans) are left open unless they were already fixed elsewhere. Where precision would otherwise name an algorithm, an examples table carries the contract and the rule sentence stays technique-neutral.
 - [ ] Acceptance criteria are present, testable, and cover happy path + key edge/error cases; rule-style criteria use a modal verb (should / should not / must).
 - [ ] If the item's value is prevention, the criteria name the attempt being blocked, the nearest legitimate case that must still succeed, and the behavior when the control is unavailable or its data is stale.
