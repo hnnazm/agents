@@ -23,6 +23,7 @@ One source of truth. Edit a skill once; every platform sees the change (symlinks
 ├── skills/          # Self-contained capabilities (SKILL.md per folder)
 ├── prompts/         # User-invoked slash commands (one .md each)
 ├── mcp/             # One MCP server fragment per .json; sync generates platform config
+├── instructions/    # Global instructions (AGENTS.md) every platform loads in every session
 ├── platforms/       # One .conf adapter per agent platform
 │   ├── claude-code.conf
 │   ├── codex.conf

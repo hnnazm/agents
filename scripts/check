@@ -9,6 +9,7 @@
 #   - skills are self-contained: no reads of another skill or a retired layout
 #   - markdown is not hard wrapped (warning)
 #   - prompts/*.md have a description
+#   - instructions/*.md are not hard wrapped (warning)
 #   - no name collisions across skills + prompts (they share the / menu)
 #   - platform confs: mapped source dirs/files and named MCP fragments exist in the repo
 #   - bash -n on scripts/sync and scripts/check
@@ -131,6 +132,14 @@ for f in prompts/*.md; do
   [ -n "$wl" ] && warn "$f: looks hard wrapped at line(s) ${wl% }"
   ALL_NAMES="$ALL_NAMES
 prompt:$name"
+done
+
+# --- global instructions -------------------------------------------------
+for f in instructions/*.md; do
+  [ -f "$f" ] || continue
+  skip_entry "$f" && continue
+  wl="$(wrapped_paragraphs "$f" | head -3 | tr '\n' ' ')"
+  [ -n "$wl" ] && warn "$f: looks hard wrapped at line(s) ${wl% }"
 done
 
 # --- cross-artifact name collisions (skills and prompts share the / menu) ---

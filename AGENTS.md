@@ -9,6 +9,7 @@ This repo is the portable, centralized store for my agent setup. It is consumed 
   - `skills/<name>/SKILL.md` — self-contained capabilities. The unit of this repo.
   - `prompts/<name>.md` — user-invoked slash commands.
   - `mcp/<name>.json` — one MCP server fragment; adapters generate harness-specific global MCP config from these fragments.
+  - `instructions/AGENTS.md` — global instructions loaded into every session on every platform, linked by one adapter line each to the platform's user-level instructions file (`~/.claude/CLAUDE.md`, `~/.pi/agent/AGENTS.md`, …). Only rules that hold in every repo and every task belong here.
   - `settings/<platform>/<file>` — a platform's own user-level settings (settings.json, keybindings.json, models.json), linked to the exact target by one adapter line each. Keep them free of org/host details and machine ids (`deviceId`), because the installed file is a symlink and anything the platform writes lands in git.
 - **Adding a platform = adding a `platforms/<name>.conf`.** Never hardcode a platform path in `scripts/sync`; the script is generic and driven by the adapters.
 - **No secrets in git.** MCP tokens / API keys go in untracked `*.local` files or the environment. See `.gitignore`.

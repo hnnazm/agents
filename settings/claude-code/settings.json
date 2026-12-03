@@ -29,6 +29,11 @@
       "effortLevel": "medium"
     }
   },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "skipDangerousModePermissionPrompt": true,
   "theme": "auto",
   "editorMode": "vim",
