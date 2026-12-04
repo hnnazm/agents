@@ -21,7 +21,8 @@ This command runs in two modes separated by a hard stop.
 - Classify the project and state the mode: **greenfield** when there is no established implementation or architecture to extend; **brownfield** when existing behavior, conventions, and compatibility constraints must be preserved.
 - In greenfield mode, confirm the intended stack from the request or repository context and *describe* the minimum runnable scaffold and test harness the first slice needs — creating it belongs to phase 1, after approval. Avoid speculative framework or abstraction work.
 - In brownfield mode, understand the relevant execution path and extension seams, run the nearest existing tests to establish a baseline, and distinguish pre-existing failures from regressions. Prefer the project's established patterns unless there is concrete evidence they are the source of the problem.
-- If the directory is not in a Git repository, say so and ask whether to initialize one; the answer belongs to the gate, not to this section. Never push, amend, rebase, squash, or rewrite existing history.
+- Settle the git workflow this change will follow. If a `git-workflow` skill (or another skill covering branching, worktrees, or commits) is available, load it and follow it for everything it covers; if several are available, use the one the repository instructions name, or ask. Otherwise — and for anything the skill leaves out — follow the repository's own convention: its instructions and contributing docs, the branch and commit-message style in recent history, and its hook and commit-lint config. Enforced hooks and linters bind either way. State which workflow applies, and where any rule came from, in the plan.
+- If the directory is not in a Git repository, say so and ask whether to initialize one; the answer belongs to the gate, not to this section. Never push, amend, rebase, squash, or rewrite existing history, whatever the workflow says.
 - If the request is empty, contradictory, or missing a decision that materially affects behavior, data, or a public interface, resolve it before planning rather than guessing. Where a `charrette` skill is available, use it to work the open decisions as a design tree; otherwise ask the same questions inline — numbered, each with your recommended answer, all in one round. Facts about the codebase are yours to find; only decisions go to the user.
 
 ## 1. Plan phased vertical slices (read-only)
@@ -36,6 +37,8 @@ For every phase, identify:
 - A reproducible verification step: exact automated test, command, API example, or manual scenario, including the expected observable result.
 - The intended atomic commit boundary and dependencies on earlier phases.
 
+Also state the git workflow from section 0 and any branch or worktree it calls for, so the user approves where the commits will land.
+
 Order phases so the project remains usable after every accepted phase. Put risky assumptions and end-to-end tracer behavior early. If the request is genuinely small, use one phase rather than inventing ceremony.
 
 ## 2. The gate
@@ -45,7 +48,7 @@ Stop and ask the user to choose; if the decision needs discussion or revision, u
 - **Revise** — take their changes, restate the affected phases, and ask again. Still read-only.
 - **Stop** — end here. Write nothing, and say plainly that nothing was changed.
 
-Nothing below this line runs until the answer is *proceed*. The only exception is an explicit request for unattended execution in the original invocation, which pre-approves the plan; say that you are treating it as approved before continuing. Once the plan is approved, the first write must be `.workspaces/<slug>/PLAN.md`; no code, tests, scaffolding, dependency changes, staging, or commits happen before that file records the approved plan.
+Nothing below this line runs until the answer is *proceed*. The only exception is an explicit request for unattended execution in the original invocation, which pre-approves the plan; say that you are treating it as approved before continuing. Once the plan is approved, the first write must be `.workspaces/<slug>/PLAN.md` — preceded only by the branch or worktree setup the approved workflow calls for, so the plan lands in the tree that will hold the work; no code, tests, scaffolding, dependency changes, staging, or commits happen before that file records the approved plan.
 
 Treat the approved plan as the scope boundary from here on. Do not silently add features, broaden refactors, change public behavior, or choose a materially different design. If repository evidence requires a deviation, stop, explain the evidence and the tradeoff, revise the affected phase, and get agreement before proceeding.
 
@@ -89,7 +92,7 @@ Approval at the gate is authorization to create commits for this implementation,
 - Keep a test and the production change that makes it pass in the same green commit; never commit an intentionally red state.
 - Do not mix unrelated behavior, refactors, formatting, dependency updates, generated artifacts, or documentation. Separate a pure refactor from a behavior change when each can stand alone, but do not force a separation that would create a broken commit.
 - Sequence compatibility-sensitive changes safely: introduce compatible foundations before consumers, and remove obsolete paths only after migration. A reverted commit must not depend on changes that appear only later.
-- Follow the repository's commit-message convention. Otherwise use a concise imperative subject naming the behavior or structural change.
+- Follow the git workflow settled in section 0 for commit boundaries and messages: the workflow skill where one is in use, the repository's convention otherwise. Where neither says, use a concise imperative subject naming the behavior or structural change.
 - Before every commit, inspect the diff and staged diff, stage only files and hunks belonging to the current slice, run its validation commands, and verify that none of the user's own uncommitted work is included. If changes cannot be isolated safely, stop and explain rather than committing them.
 - Record the commit hash and purpose in `PLAN.md` after each phase. If a hook changes files or fails, re-inspect and revalidate before retrying.
 
