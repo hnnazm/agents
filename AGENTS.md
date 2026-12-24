@@ -44,7 +44,7 @@ Filenames are uppercase and named for the *document*, not the skill — so two s
 | `design-doc` | `DESIGN.md` | |
 | `test-plan` | `TEST-PLAN.md` | |
 | `threat-model` | `THREAT-MODEL.md` | |
-| `review` | `REVIEW.md` | standard pass by default; `--deep` runs finder angles → adversarial verify → gap sweep |
+| `review` | `REVIEW.md` | standard pass by default; `--deep` runs finder angles → adversarial verify → gap sweep; each finding carries fix options with pros/cons, and reproduction is offered |
 | `tdd-loop` | — | the tests and the code are the artifact |
 | `cleanup` | — | cleans agent-authored changes after tests pass and before committing |
 | `git-workflow` | — | the clone layout and the commits are the artifact |
