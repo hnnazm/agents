@@ -55,5 +55,8 @@
     "threat-model": "off",
     "triage": "off",
     "tdd-loop": "off"
+  },
+  "permissions": {
+    "defaultMode": "auto"
   }
 }
