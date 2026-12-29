@@ -18,6 +18,6 @@ Session context belongs in your reply to me: what you did, how you verified it, 
 
 ## Delegate through tmux
 
-Before handing any part of a task to a subagent — parallel pieces, an independent review, a broad search — load the `tmux-subagents` skill and spawn through it, not through the platform's built-in subagent or task tool, so every child is visible in tmux. This holds when the request names a built-in agent type ("use an Explore agent"): put that role in the child's brief. A `subagent` tool backed by the skill counts. Use the built-in tool only when the skill, tmux, or the agent CLI is unavailable, or when the user asks for the built-in tool itself.
+Before handing any part of a task to a subagent — parallel pieces, an independent review, a broad search — pick the mechanism that makes every child visible in tmux: call the tool named `subagent` if you have one; otherwise load the `tmux-subagents` skill and spawn through it, not through the platform's built-in agent or task tool. This holds when the request names a built-in agent type ("use an Explore agent"): put that role in the child's brief. Use the built-in tool only when the skill, tmux, or the agent CLI is unavailable, or when the user asks for the built-in tool itself.
 
 This says how to delegate, not when: do small work yourself.

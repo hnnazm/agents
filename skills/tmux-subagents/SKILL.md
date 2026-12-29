@@ -10,7 +10,9 @@ metadata:
 
 Each subagent is a separate agent process in its own tmux window. It starts with an empty context, does one job, and hands back one final answer. The user can see every running child in tmux.
 
-`scripts/subagent` in this skill's directory does the work. Call it by absolute path; below it is written `subagent`.
+If you have a tool named `subagent`, call it instead of the script: it runs the same launcher, waits, and returns the answer. The advice below on briefs, permissions, and parallel work applies to it too.
+
+Otherwise, `scripts/subagent` in this skill's directory does the work. Call it by absolute path; below it is written `subagent`.
 
 ## Delegate
 
