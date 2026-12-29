@@ -17,5 +17,12 @@ jobs:
           for skill in skills/*/; do skills-ref validate "$skill"; done
       - name: Lint artifacts
         run: scripts/check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Test the tmux subagent launcher
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq tmux
+          tests/tmux-subagents
       - name: Sync dry-run (all platforms)
         run: scripts/sync --all --dry-run
