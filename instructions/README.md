@@ -5,7 +5,6 @@ Global instructions every platform loads into every session, in every repository
 | Platform | Target |
 |---|---|
 | Claude Code | `~/.claude/CLAUDE.md` |
-| Codex | `$XDG_CONFIG_HOME/codex/AGENTS.md` |
 | Pi | `~/.pi/agent/AGENTS.md` |
 
 Keep it short and universal. It costs context in every session, so a rule that matters only for one kind of task belongs in a skill, and a rule about one repository belongs in that repository.

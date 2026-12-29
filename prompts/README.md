@@ -35,6 +35,5 @@ scripts/sync
 Markdown prompts are the common denominator across platforms:
 
 - Claude Code reads them from `~/.claude/commands/`.
-- Codex reads them from `~/.codex/prompts/`.
 
 `scripts/sync` links this directory into each. Advanced, platform-specific frontmatter may be ignored by platforms that don't understand it — keep the body useful as plain instructions.

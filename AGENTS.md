@@ -1,10 +1,10 @@
 # Repo conventions
 
-This repo is the portable, centralized store for my agent setup. It is consumed by multiple agent platforms (Claude Code, Codex, Pi, …), so keep everything **platform-neutral**.
+This repo is the portable, centralized store for my agent setup. It is consumed by multiple agent platforms (Claude Code, Pi, …), so keep everything **platform-neutral**.
 
 ## Rules
 
-- **Canonical source lives here.** `~/.claude`, `~/.codex`, etc. hold symlinks back into this repo. Edit artifacts here, never in the installed location.
+- **Canonical source lives here.** `~/.claude`, `~/.pi/agent`, etc. hold symlinks back into this repo. Edit artifacts here, never in the installed location.
 - **Artifact kinds (flat, top-level):**
   - `skills/<name>/SKILL.md` — self-contained capabilities. The unit of this repo.
   - `prompts/<name>.md` — user-invoked slash commands.

@@ -27,13 +27,12 @@ Platform settings files use the same file-source form, for example `settings/pi/
 ## Included adapters
 
 - `claude-code.conf` — skills and prompts into `~/.claude`, settings, keybindings, and global instructions as `~/.claude/CLAUDE.md`, plus generated `~/.mcp.json`.
-- `codex.conf` — skills, prompts, and global instructions as `AGENTS.md` into `~/.config/codex`, plus generated `config.toml`.
 - `pi.conf` — skills, prompts, settings, keybindings, models, the `subagent` extension, global instructions as `AGENTS.md`, and generated MCP config into `~/.pi/agent`.
 
 ## Add a platform
 
 ```bash
-cp platforms/codex.conf platforms/my-agent.conf
+cp platforms/pi.conf platforms/my-agent.conf
 $EDITOR platforms/my-agent.conf     # set detect path + mappings
 scripts/sync my-agent
 ```

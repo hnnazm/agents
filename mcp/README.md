@@ -24,7 +24,6 @@ Platform adapters choose which fragments to include and which output format to g
 
 - Pi: all fragments → `~/.pi/agent/mcp.json`, read by Pi's built-in MCP support
 - Claude Code: selected JSON fragments → `~/.mcp.json`
-- Codex: selected fragments converted to TOML → `$XDG_CONFIG_HOME/codex/config.toml`
 
 Run `scripts/sync --dry-run` to preview, then `scripts/sync` to regenerate installed MCP configs.
 

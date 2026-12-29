@@ -47,4 +47,4 @@ description: Use when … — concrete trigger phrases and keywords. Not for …
 
 ## Portability
 
-`SKILL.md` is the Claude Code / Agent Skills format and is the most widely supported. Platforms without native skill support (e.g. Codex) can ignore this directory or surface skills another way — see each `platforms/*.conf`.
+`SKILL.md` is the Claude Code / Agent Skills format and is the most widely supported. Platforms without native skill support can ignore this directory or surface skills another way — see each `platforms/*.conf`.

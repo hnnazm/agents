@@ -1,6 +1,6 @@
 # agents
 
-A single, portable, version-controlled home for my agent setup — **skills**, **prompts**, **subagents**, and **MCP servers** — that installs into any agent platform (Claude Code, Codex, Pi, …). Clone it on a new machine, run one command, and every agent I use has the same capabilities.
+A single, portable, version-controlled home for my agent setup — **skills**, **prompts**, **subagents**, and **MCP servers** — that installs into any agent platform (Claude Code, Pi, …). Clone it on a new machine, run one command, and every agent I use has the same capabilities.
 
 ## Idea
 
@@ -10,8 +10,8 @@ Artifacts are stored **once** in a platform-neutral form. A small adapter file p
 canonical artifacts          adapters                installed into
 ──────────────────          ─────────               ──────────────
 skills/   ┐                 platforms/claude-code   ~/.config/claude/{skills,commands}, ~/.mcp.json
-prompts/  ├─► scripts/sync ───► platforms/codex     ──► ~/.config/codex/{skills,prompts}, config.toml
-mcp/      ┘                 platforms/pi            ~/.pi/agent/{skills,prompts,mcp.json}
+prompts/  ├─► scripts/sync ───► platforms/pi        ──► ~/.pi/agent/{skills,prompts,mcp.json}
+mcp/      ┘
 ```
 
 One source of truth. Edit a skill once; every platform sees the change (symlinks) or gets it on the next `scripts/sync` (copies).
@@ -26,7 +26,6 @@ One source of truth. Edit a skill once; every platform sees the change (symlinks
 ├── instructions/    # Global instructions (AGENTS.md) every platform loads in every session
 ├── platforms/       # One .conf adapter per agent platform
 │   ├── claude-code.conf
-│   ├── codex.conf
 │   └── pi.conf
 ├── scripts/sync         # Install/refresh artifacts into each platform
 ├── scripts/check        # Lint artifacts (frontmatter, references, collisions)

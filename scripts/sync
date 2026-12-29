@@ -26,7 +26,7 @@ usage() {
   cat <<'EOF'
 Usage: scripts/sync [options] [platform]
 
-Install this repo's artifacts into each agent platform's config directory so one git repo drives every agent (Claude Code, Codex, Pi, ...).
+Install this repo's artifacts into each agent platform's config directory so one git repo drives every agent (Claude Code, Pi, ...).
 
 Options:
   --copy       Copy artifacts instead of symlinking (for machines w/o symlinks).
