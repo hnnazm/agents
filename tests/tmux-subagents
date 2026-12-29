@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+#
+# tmux-subagents — exercise the subagent launcher against stub agent CLIs in a
+# private tmux servers, so no model is called and no real session is touched.
+# Cases are independent and run concurrently, a few at a time.
+#
+# Usage: tests/tmux-subagents [name-filter]
+#
+set -uo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+SUBAGENT="$REPO_ROOT/skills/tmux-subagents/scripts/subagent"
+FILTER="${1:-}"
+MAX_PARALLEL=4
+
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/subagent-test.XXXXXX")"
+unset TMUX TMUX_PANE AI_AGENT CLAUDECODE PI_CODING_AGENT
+unset SUBAGENT_DEPTH SUBAGENT_MAX SUBAGENT_HOME
+cleanup() {
+  local dir
+  for dir in "$ROOT"/case.*; do
+    [ -d "$dir" ] && TMUX_TMPDIR="$dir" tmux kill-server 2>/dev/null
+  done
+  rm -rf "$ROOT"
+}
+trap cleanup EXIT
+
+# A stub agent records its arguments and stdin, then does what the prompt says.
+mkdir -p "$ROOT/bin"
+cat > "$ROOT/bin/stub" <<'STUB'
+#!/usr/bin/env bash
+prompt="$(cat)"
+printf '%s\n' "$@" > "$STUB_DIR/$(basename "$0").args"
+printf '%s' "$prompt" > "$STUB_DIR/$(basename "$0").prompt"
+case "$prompt" in
+  "say "*)   echo "${prompt#say }" ;;
+  "exit "*)  echo "partial answer"; echo "stub error" >&2; exit "${prompt#exit }" ;;
+  "env "*)   printenv "${prompt#env }" ;;
+  "pwd")     pwd ;;
+  "window")  tmux display-message -p -t "$TMUX_PANE" '#{session_name}' ;;
+  "sleep "*) echo $$ > "$STUB_DIR/pid"; start="$(date +%s)"; sleep "${prompt#sleep }"; echo "$start $(date +%s)" ;;
+  *)         echo "ok" ;;
+esac
+STUB
+chmod +x "$ROOT/bin/stub"
+for cli in claude pi codex opencode; do ln -s stub "$ROOT/bin/$cli"; done
+export PATH="$ROOT/bin:$PATH"
+
+fail() { printf '    %s\n' "$*"; return 1; }
+eq() { [ "$1" = "$2" ] || fail "expected '$2', got '$1'"; }
+has() { case "$1" in *"$2"*) ;; *) fail "expected '$2' in: $1" ;; esac; }
+lacks() { case "$1" in *"$2"*) fail "unexpected '$2' in: $1" ;; esac; }
+
+COUNT=0
+it() { # it <name> <function>
+  case "$1" in *"$FILTER"*) ;; *) return 0 ;; esac
+  while [ "$(jobs -rp | wc -l)" -ge "$MAX_PARALLEL" ]; do sleep 0.1; done
+  COUNT=$((COUNT+1))
+  run_case "$ROOT/case.$COUNT" "$@" > "$ROOT/report.$COUNT" 2>&1 &
+}
+
+run_case() { # run_case <dir> <name> <function>
+  mkdir "$1"
+  # The default tmux socket lives in the case directory, away from the user's
+  # server. Not an `if ( … )`: bash ignores set -e inside a condition.
+  ( set -e
+    export STUB_DIR="$1" SUBAGENT_HOME="$1/state" TMUX_TMPDIR="$1"
+    cd "$1"
+    "$3" )
+  if [ $? -eq 0 ]; then printf 'ok    %s\n' "$2"; else printf 'FAIL  %s\n' "$2"; fi
+  TMUX_TMPDIR="$1" tmux kill-server 2>/dev/null
+}
+
+run() { # run <spawn args...> — spawn, wait, print the result
+  local id
+  id="$("$SUBAGENT" spawn "$@")" || return
+  "$SUBAGENT" wait "$id" >/dev/null || true
+  "$SUBAGENT" result "$id"
+}
+
+# --- one child --------------------------------------------------------------
+answer_and_exit_code() {
+  local id rc=0
+  eq "$(run --agent claude -- 'say hello')" "hello"
+  has "$(run --agent claude -- 'window')" "subagents"
+  id="$("$SUBAGENT" spawn --agent claude -- 'exit 3')"
+  "$SUBAGENT" wait "$id" > waited || rc=$?
+  eq "$rc" 1
+  has "$(cat waited)" "failed 3"
+  rc=0; "$SUBAGENT" result "$id" > out 2> err || rc=$?
+  eq "$rc" 3
+  has "$(cat out)" "partial answer"
+  has "$(cat err)" "stub error"
+}
+it "a child's answer and exit code come back through its tmux window" answer_and_exit_code
+
+caller_environment() {
+  tmux new-session -d -s existing
+  export CALLER_ONLY='a "quoted" $value'
+  eq "$(run --agent pi -- 'env CALLER_ONLY')" 'a "quoted" $value'
+  [ -z "$(find "$SUBAGENT_HOME" -name env)" ] || fail "environment file left on disk"
+}
+it "a child sees the caller's environment, not the tmux server's" caller_environment
+
+read_only_by_default() {
+  run --agent claude -- 'say x' >/dev/null
+  has "$(tr '\n' ' ' < claude.args)" "--tools Read,Grep,Glob"
+  run --agent claude --write -- 'say x' >/dev/null
+  lacks "$(cat claude.args)" "--tools"
+  run --agent pi -- 'say x' >/dev/null
+  has "$(tr '\n' ' ' < pi.args)" "--tools read,grep,find,ls"
+  has "$(cat pi.args)" "--no-mcp"
+  run --agent pi --write -- 'say x' >/dev/null
+  lacks "$(cat pi.args)" "--tools"
+}
+it "a child is read-only unless spawned with --write" read_only_by_default
+
+parent_cli() {
+  AI_AGENT=claude-code_1_agent PI_CODING_AGENT=true run -- 'say x' >/dev/null
+  [ -f claude.args ] || fail "the innermost agent (claude) was not used"
+  AI_AGENT=pi CLAUDECODE=1 run --model some/model -- 'say x' >/dev/null
+  has "$(tr '\n' ' ' < pi.args)" "--model some/model"
+  if run -- 'say x' 2> err; then fail "spawned without knowing which CLI to use"; fi
+  has "$(cat err)" "--agent"
+}
+it "a child uses its parent's CLI" parent_cli
+
+# --- summary ----------------------------------------------------------------
+wait
+for i in $(seq 1 "$COUNT"); do cat "$ROOT/report.$i"; done
+failed="$(cat "$ROOT"/report.* 2>/dev/null | grep -c '^FAIL')"
+printf '\n%d passed, %d failed\n' "$((COUNT-failed))" "$failed"
+[ "$COUNT" -gt 0 ] && [ "$failed" -eq 0 ]
