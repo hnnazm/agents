@@ -89,7 +89,7 @@ finish() { # finish <dir> <state> <exit-code>
 # Window ids restart with the tmux server, so the window must also carry the id.
 window_alive() { # window_alive <dir>
   local socket window owner
-  { read -r window; read -r socket; } < "$1/window" 2>/dev/null || return 1
+  read -r window socket < "$1/window" 2>/dev/null || return 1
   owner="$(tmux -S "$socket" display-message -p -t "$window" '#{@subagent}' 2>/dev/null)" || return 1
   [ "$owner" = "$(basename "$1")" ]
 }
@@ -139,10 +139,10 @@ lock() {
 }
 
 # --- commands --------------------------------------------------------------
-# Open a window running the child and print its id and tmux socket.
+# Open a window running the child and print its id and tmux socket on one line,
+# because some tmux versions replace a newline in a format.
 open_window() { # open_window <name> <cwd> <command...>
-  local name="$1" cwd="$2" session="" format='#{window_id}
-#{socket_path}'
+  local name="$1" cwd="$2" session="" format='#{window_id} #{socket_path}'
   shift 2
   if [ -n "${TMUX:-}" ]; then
     session="$(tmux display-message -p -t "${TMUX_PANE:-}" '#{session_id}' 2>/dev/null)" || session=""
@@ -214,7 +214,7 @@ cmd_spawn() {
   done
   open_window "$name" "$cwd" "$BASH" "$SELF" __run "$dir" > "$STAGING/window" ||
     die "tmux could not open a window"
-  { read -r window; read -r socket; } < "$STAGING/window"
+  read -r window socket < "$STAGING/window"
   tmux -S "$socket" set-option -w -t "$window" @subagent "$id"
   mv "$STAGING" "$dir"
   STAGING=""
@@ -225,6 +225,7 @@ cmd_spawn() {
 cmd_wait() {
   local timeout="" deadline id dir state pending failed
   if [ "${1:-}" = "--timeout" ]; then timeout="${2:-}"; shift 2 || die "--timeout needs a value"; fi
+  [ -z "$timeout" ] || is_number "$timeout" || die "--timeout needs a whole number of seconds"
   [ $# -gt 0 ] || die "wait needs at least one id"
   for id in "$@"; do run_dir "$id" >/dev/null; done
   deadline=$((SECONDS + ${timeout:-0}))
@@ -274,7 +275,7 @@ cmd_stop() {
     dir="$(run_dir "$id")"
     window_alive "$dir" || continue
     finish "$dir" stopped 130
-    { read -r window; read -r socket; } < "$dir/window"
+    read -r window socket < "$dir/window"
     # The child may finish, and take its window with it, at any moment.
     tmux -S "$socket" kill-window -t "$window" 2>/dev/null || true
   done

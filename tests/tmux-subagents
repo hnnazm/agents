@@ -94,6 +94,16 @@ answer_and_exit_code() {
 }
 it "a child's answer and exit code come back through its tmux window" answer_and_exit_code
 
+caller_session() {
+  tmux new-session -d -s caller
+  tmux new-session -d -s other
+  TMUX="$(tmux display-message -p -t caller '#{socket_path},#{pid},0')"
+  TMUX_PANE="$(tmux display-message -p -t caller '#{pane_id}')"
+  export TMUX TMUX_PANE
+  eq "$(run --agent claude -- window)" caller
+}
+it "a child's window opens in the caller's session" caller_session
+
 caller_environment() {
   tmux new-session -d -s existing
   export CALLER_ONLY='a "quoted" $value'
@@ -175,13 +185,21 @@ wait_timeout() {
   eq "$rc" 124
   eq "$(cat waited)" "$id running -"
 }
+bad_wait_timeout() {
+  local id rc=0
+  id="$("$SUBAGENT" spawn --agent claude -- 'say x')"
+  "$SUBAGENT" wait --timeout abc "$id" 2> err || rc=$?
+  eq "$rc" 2
+  has "$(cat err)" "whole number of seconds"
+}
+it "wait rejects a timeout that is not a number" bad_wait_timeout
 it "wait gives up without ending the child" wait_timeout
 
 closed_window() {
   local id
   id="$("$SUBAGENT" spawn --agent claude -- 'sleep 60')"
   started
-  tmux kill-window -t "$(head -n1 "$SUBAGENT_HOME/$id/window")"
+  tmux kill-window -t "$(cut -d" " -f1 "$SUBAGENT_HOME/$id/window")"
   has "$("$SUBAGENT" wait --timeout 15 "$id" || true)" "$id lost"
   gone "$(cat pid)"
 }
