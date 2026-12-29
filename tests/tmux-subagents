@@ -11,7 +11,7 @@ set -uo pipefail
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 SUBAGENT="$REPO_ROOT/skills/tmux-subagents/scripts/subagent"
 FILTER="${1:-}"
-MAX_PARALLEL=4
+MAX_PARALLEL=6
 
 ROOT="$(mktemp -d "${TMPDIR:-/tmp}/subagent-test.XXXXXX")"
 unset TMUX TMUX_PANE AI_AGENT CLAUDECODE PI_CODING_AGENT
@@ -124,6 +124,154 @@ parent_cli() {
   has "$(cat err)" "--agent"
 }
 it "a child uses its parent's CLI" parent_cli
+
+# --- several children and failures ------------------------------------------
+gone() { # gone <pid> — wait briefly for a process to exit
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    kill -0 "$1" 2>/dev/null || return 0
+    sleep 0.2
+  done
+  fail "process $1 is still alive"
+}
+started() { # started — wait for the stub to record its pid
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    [ -s pid ] && return 0
+    sleep 0.2
+  done
+  fail "the child never started"
+}
+
+parallel_children() {
+  local a b c start_a end_a start_b end_b
+  a="$("$SUBAGENT" spawn --agent claude --name same -- 'sleep 3')"
+  b="$("$SUBAGENT" spawn --agent pi --name same -- 'sleep 3')"
+  c="$("$SUBAGENT" spawn --agent claude --name same -- 'say third')"
+  has "$("$SUBAGENT" list)" "$a running"
+  "$SUBAGENT" wait "$a" "$b" "$c" >/dev/null
+  read -r start_a end_a <<< "$("$SUBAGENT" result "$a")"
+  read -r start_b end_b <<< "$("$SUBAGENT" result "$b")"
+  [ "$start_b" -lt "$end_a" ] && [ "$start_a" -lt "$end_b" ] || fail "children did not overlap"
+  eq "$("$SUBAGENT" result "$c")" "third"
+}
+it "parallel children overlap and keep their results separate" parallel_children
+
+timeout_kills() {
+  local id rc=0
+  id="$("$SUBAGENT" spawn --agent claude --timeout 1 -- 'sleep 60')"
+  started
+  "$SUBAGENT" wait --timeout 15 "$id" > waited || rc=$?
+  eq "$rc" 1
+  eq "$(cat waited)" "$id timed-out 124"
+  gone "$(cat pid)"
+}
+it "a child that outlives its timeout is killed and reported" timeout_kills
+
+wait_timeout() {
+  local id rc=0
+  id="$("$SUBAGENT" spawn --agent claude -- 'sleep 30')"
+  "$SUBAGENT" wait --timeout 1 "$id" > waited || rc=$?
+  eq "$rc" 124
+  eq "$(cat waited)" "$id running -"
+}
+it "wait gives up without ending the child" wait_timeout
+
+closed_window() {
+  local id
+  id="$("$SUBAGENT" spawn --agent claude -- 'sleep 60')"
+  started
+  tmux kill-window -t "$(head -n1 "$SUBAGENT_HOME/$id/window")"
+  has "$("$SUBAGENT" wait --timeout 15 "$id" || true)" "$id lost"
+  gone "$(cat pid)"
+}
+it "closing a child's window ends its process and reports it lost" closed_window
+
+nothing_left() {
+  local id _
+  id="$("$SUBAGENT" spawn --agent claude -- 'sleep 60')"
+  started
+  "$SUBAGENT" stop "$id"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -f "$SUBAGENT_HOME/$id" >/dev/null || return 0
+    sleep 0.3
+  done
+  fail "still running: $(pgrep -fl "$SUBAGENT_HOME/$id")"
+}
+it "ending a child early leaves no launcher process behind" nothing_left
+
+stop_one() {
+  local id other
+  tmux new-session -d -s user -n mine
+  other="$("$SUBAGENT" spawn --agent pi -- 'sleep 30')"
+  started; rm pid
+  id="$("$SUBAGENT" spawn --agent claude -- 'sleep 60')"
+  started
+  "$SUBAGENT" stop "$id"
+  has "$("$SUBAGENT" wait --timeout 5 "$id" || true)" "$id stopped"
+  gone "$(cat pid)"
+  has "$("$SUBAGENT" list)" "$other running"
+  has "$(tmux list-windows -a -F '#{window_name}')" "mine"
+}
+it "stop ends only the named child" stop_one
+
+clean_finished() {
+  local done_id live
+  done_id="$("$SUBAGENT" spawn --agent claude -- 'say x')"
+  live="$("$SUBAGENT" spawn --agent claude -- 'sleep 30')"
+  "$SUBAGENT" wait "$done_id" >/dev/null
+  if "$SUBAGENT" clean "$live" 2>/dev/null; then fail "removed a running child"; fi
+  if "$SUBAGENT" clean ../state 2>/dev/null; then fail "accepted a path as an id"; fi
+  "$SUBAGENT" clean "$done_id"
+  eq "$("$SUBAGENT" list | cut -d' ' -f1)" "$live"
+}
+it "clean removes finished runs and refuses running ones" clean_finished
+
+hostile_input() {
+  local prompt
+  prompt="$(printf '%s\n' "it's \"quoted\" \$(touch pwned) \`touch pwned\`" '; touch pwned #' '-- --write \n %s' 'ünï')"
+  mkdir "dir with 'space"
+  run --agent claude --cwd "dir with 'space" --name 'Odd; Name $(x)' -- "$prompt" >/dev/null
+  eq "$(cat claude.prompt)" "$prompt"
+  printf '%s' "$prompt" | "$SUBAGENT" spawn --agent pi > id
+  "$SUBAGENT" wait "$(cat id)" >/dev/null
+  eq "$(cat pi.prompt)" "$prompt"
+  [ -z "$(find . -name pwned)" ] || fail "the prompt was evaluated by a shell"
+  has "$(run --agent claude --cwd "dir with 'space" -- pwd)" "dir with 'space"
+  if "$SUBAGENT" spawn --agent claude -- '' 2>/dev/null; then fail "accepted an empty prompt"; fi
+}
+it "hostile prompts and paths with spaces arrive intact" hostile_input
+
+cap() {
+  local _
+  export SUBAGENT_MAX=2
+  for _ in 1 2 3 4 5; do "$SUBAGENT" spawn --agent claude -- 'sleep 20' >> ids 2>> errs & done
+  wait
+  eq "$(wc -l < ids | tr -d ' ')" 2
+  has "$(cat errs)" "2 subagents are already running"
+  "$SUBAGENT" stop $(cat ids)
+  eq "$(run --agent claude -- 'say free')" "free"
+}
+it "the cap holds under simultaneous spawns" cap
+
+no_nesting() {
+  has "$(run --agent claude -- 'env SUBAGENT_DEPTH')" 1
+  if SUBAGENT_DEPTH=1 "$SUBAGENT" spawn --agent claude -- 'say x' 2> err; then fail "a child spawned a child"; fi
+  has "$(cat err)" "do the work yourself"
+}
+it "a child cannot spawn children" no_nesting
+
+missing_tools() {
+  mkdir only; ln -s "$(command -v bash)" only/bash
+  local tool
+  for tool in dirname basename sed tr cut mkdir cat env; do ln -s "$(command -v $tool)" "only/$tool"; done
+  if PATH="$PWD/only" "$SUBAGENT" spawn --agent claude -- 'say x' 2> err; then fail "spawned without tmux"; fi
+  has "$(cat err)" "tmux is not installed"
+  ln -s "$(command -v tmux)" only/tmux
+  if PATH="$PWD/only" "$SUBAGENT" spawn --agent claude -- 'say x' 2> err; then fail "spawned without the CLI"; fi
+  has "$(cat err)" "claude is not installed"
+}
+it "a missing CLI or tmux is a clear error" missing_tools
 
 # --- summary ----------------------------------------------------------------
 wait

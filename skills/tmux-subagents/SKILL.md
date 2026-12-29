@@ -24,6 +24,34 @@ subagent result "$id"
 - A child runs the same agent CLI as you. `--agent claude` or `--agent pi` picks another; `--model` picks a model by that CLI's own name for it.
 - `--cwd DIR` sets where the child works; the default is your current directory.
 
+## Run several at once
+
+```bash
+a="$(subagent spawn --name api -- '…')"
+b="$(subagent spawn --name ui -- '…')"
+subagent wait --timeout 300 "$a" "$b"
+```
+
+`wait` prints one `ID STATE EXIT-CODE` line per child and exits 0 when all succeeded, 1 when any did not, and 124 when some still run. Keep its `--timeout` below your own shell tool's limit and call it again on 124; the children carry on meanwhile.
+
+- Delegate only pieces that don't depend on each other's answers. Do the dependent work yourself, or in a later round.
+- Two children must never write to the same working tree. Give each writer its own git worktree through `--cwd`, or run them one after another.
+- At most 6 run at once, across all your sessions (`SUBAGENT_MAX` changes it). A refused spawn is not queued: wait for one to finish, then spawn again.
+- A child cannot start children of its own.
+
+## When a child fails
+
+| State | Meaning | Do |
+|---|---|---|
+| `failed` | the CLI exited with an error | read what `result` prints on stderr; an expired login needs the user |
+| `timed-out` | it ran past `--timeout` (default 1800 seconds) and was killed | narrow the brief or raise the limit |
+| `stopped` | ended with `subagent stop` | nothing |
+| `lost` | its window was closed, or tmux itself ended | the user may have closed it on purpose; ask before spawning it again |
+
+If the launcher reports that tmux or the CLI is missing, use the platform's built-in subagents, or do the work yourself.
+
+`subagent list` shows every child on record. After you have used the answers, remove your own with `subagent clean ID...`; `clean --all` also deletes other sessions' finished answers, so leave that to the user.
+
 ## Write a brief that stands alone
 
 The child sees nothing of this conversation and cannot ask questions. State the goal, the paths to start from, what is already ruled out, what is out of scope, and the exact shape of the answer you want. Only its final message comes back.
