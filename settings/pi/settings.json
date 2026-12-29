@@ -11,5 +11,8 @@
   },
   "lastChangelogVersion": "1.6.0",
   "hideThinkingBlock": false,
-  "tuiMode": "regular"
+  "tuiMode": "regular",
+  "packages": [
+    "npm:@grafana/agento11y-pi@0.28.0"
+  ]
 }
