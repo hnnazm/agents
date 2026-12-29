@@ -1,6 +1,6 @@
 ---
 name: tmux-subagents
-description: Use before delegating any work to a subagent — "use a subagent", "spawn agents", "fan out", "run these in parallel", "get an independent review", or whenever a task splits into independent pieces or a side investigation would flood the context. Runs each subagent as a headless agent CLI (Claude Code, Codex, opencode, Pi) in its own tmux window, and works the same on platforms with and without built-in subagents. Not for work you can finish in a few tool calls yourself.
+description: Use before delegating any work to a subagent — "use a subagent", "spawn agents", "fan out", "run these in parallel", "get an independent review", or whenever a task splits into independent pieces or a side investigation would flood the context. Runs each subagent as a headless agent CLI (Claude Code, opencode, Pi) in its own tmux window, and works the same on platforms with and without built-in subagents. Not for work you can finish in a few tool calls yourself.
 compatibility: Requires tmux, Bash 3.2 or later, and at least one supported agent CLI that is logged in.
 metadata:
   version: "0.1.0"
@@ -24,7 +24,7 @@ subagent result "$id"
 
 - `spawn` returns as soon as the child has started and prints its id, which every other command needs. Don't put it in the background with `&`; `$!` is not the id.
 - For a long brief, or one with quotes and code in it, pass `--prompt-file FILE` or pipe the prompt on stdin instead of quoting it.
-- A child runs the same agent CLI as you. `--agent claude`, `codex`, `opencode`, or `pi` picks another; `--model` picks a model by that CLI's own name for it.
+- A child runs the same agent CLI as you. `--agent claude`, `opencode`, or `pi` picks another; `--model` picks a model by that CLI's own name for it.
 - `--cwd DIR` sets where the child works; the default is your current directory.
 
 ## Run several at once
@@ -61,9 +61,9 @@ The child sees nothing of this conversation and cannot ask questions. State the 
 
 ## Read-only by default
 
-A child can read and search files, and nothing else: no edits, no shell, no MCP servers. (A Codex child may also run commands, inside Codex's read-only sandbox.) When it needs a diff or command output, write that to a file first and name the file in the brief.
+A child can read and search files, and nothing else: no edits, no shell, no MCP servers. When it needs a diff or command output, write that to a file first and name the file in the brief.
 
-`--write` lifts the restriction, for a child that must edit files or run commands. A writing Claude Code child runs in its `auto` permission mode, and a writing Codex child in its `workspace-write` sandbox. **A writing Pi or opencode child is unrestricted**: Pi has no permission prompts, and opencode runs with every prompt approved. Give `--write` only when the job needs it and the user has asked for that kind of change.
+`--write` lifts the restriction, for a child that must edit files or run commands. A writing Claude Code child runs in its `auto` permission mode. **A writing Pi or opencode child is unrestricted**: Pi has no permission prompts, and opencode runs with every prompt approved. Give `--write` only when the job needs it and the user has asked for that kind of change.
 
 ## Check the answer
 
