@@ -15,3 +15,9 @@ Everything you write that outlives the session — commit messages, branch names
 - **Your working files stay out of the history.** Plans, notes, analysis, and scratch scripts you wrote for your own process are never committed. If one is worth keeping, it becomes a doc the project would keep, rewritten for that reader.
 
 Session context belongs in your reply to me: what you did, how you verified it, and what is left open.
+
+## Delegate through tmux
+
+Before handing any part of a task to a subagent — parallel pieces, an independent review, a broad search — pick the mechanism that makes every child visible in tmux: call the tool named `subagent` if you have one; otherwise load the `tmux-subagents` skill and spawn through it, not through the platform's built-in agent or task tool. This holds when the request names a built-in agent type ("use an Explore agent"): put that role in the child's brief. Use the built-in tool only when the skill, tmux, or the agent CLI is unavailable, or when the user asks for the built-in tool itself.
+
+This says how to delegate, not when: do small work yourself.

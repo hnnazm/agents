@@ -1,0 +1,390 @@
+#!/usr/bin/env bash
+#
+# subagent — run a coding agent CLI as a headless child in its own tmux window.
+#
+# Usage:
+#   subagent spawn [--agent claude|codex|opencode|pi] [--name NAME] [--model MODEL]
+#                  [--cwd DIR] [--write] [--timeout SECONDS]
+#                  [--prompt-file FILE | -- PROMPT]
+#                  print the new child's id; the prompt is read from stdin when
+#                  neither --prompt-file nor PROMPT is given; the child is
+#                  killed after SECONDS (default 1800)
+#   subagent wait [--timeout SECONDS] ID...
+#                  print "ID STATE EXIT-CODE" per child; exits 0 when all
+#                  succeeded, 1 when any did not, 124 when some still run
+#   subagent result ID
+#                  print a child's answer; exits with the child's exit code
+#   subagent list  print "ID STATE EXIT-CODE" for every child on record
+#   subagent stop ID...
+#                  end running children
+#   subagent clean ID... | --all
+#                  delete the records of finished children
+#
+# At most $SUBAGENT_MAX children (default 6) run at once, across all sessions.
+#
+# Works with Bash 3.2, which is what macOS ships.
+#
+set -euo pipefail
+umask 077                                # prompts, answers, and the environment are private
+
+STATE_ROOT="${SUBAGENT_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/tmux-subagents}"
+SELF="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/$(basename -- "${BASH_SOURCE[0]}")"
+FALLBACK_SESSION="subagents"
+MAX_RUNNING="${SUBAGENT_MAX:-6}"
+
+die() { printf 'subagent: %s\n' "$*" >&2; exit 2; }
+is_number() { [[ "$1" =~ ^[1-9][0-9]*$ ]]; }
+usage() { sed -n '3,/^# Works/p' "$SELF" | sed '$d; s/^# \{0,1\}//'; }
+
+# --- agent CLIs ------------------------------------------------------------
+# Set ARGV to the command that runs one headless prompt from stdin and prints
+# only the final answer on stdout. Everything CLI-specific lives here.
+agent_argv() { # agent_argv <agent> <write:0|1> <model>
+  local agent="$1" write="$2" model="$3"
+  case "$agent" in
+    claude)
+      ARGV=(claude -p --no-session-persistence --disallowedTools Agent)
+      if [ "$write" -eq 1 ]; then
+        ARGV+=(--permission-mode auto)
+      else
+        ARGV+=(--strict-mcp-config --tools Read,Grep,Glob)
+      fi ;;
+    codex)
+      ARGV=(codex exec --ephemeral --skip-git-repo-check)
+      if [ "$write" -eq 1 ]; then ARGV+=(--sandbox workspace-write)
+      else ARGV+=(--sandbox read-only)
+      fi ;;
+    opencode)
+      if [ "$write" -eq 1 ]; then
+        ARGV=(env 'OPENCODE_PERMISSION={"task":"deny"}' opencode run --auto)
+      else
+        ARGV=(env 'OPENCODE_PERMISSION={"*":"deny","read":"allow","grep":"allow","glob":"allow","list":"allow"}' opencode run)
+      fi ;;
+    pi)
+      ARGV=(pi -p --no-session)
+      [ "$write" -eq 1 ] || ARGV+=(--no-mcp --tools read,grep,find,ls) ;;
+    *) die "unknown agent '$agent' (use claude, codex, opencode, or pi)" ;;
+  esac
+  [ -z "$model" ] || ARGV+=(--model "$model")
+}
+
+# AI_AGENT names the innermost agent; the CLI-specific markers are inherited
+# through nested agents, so they only decide when it is unset.
+parent_agent() {
+  case "${AI_AGENT:-}" in
+    claude*)   echo claude; return ;;
+    codex*)    echo codex; return ;;
+    opencode*) echo opencode; return ;;
+    pi*)       echo pi; return ;;
+  esac
+  if [ -n "${PI_CODING_AGENT:-}" ]; then echo pi
+  elif [ -n "${CLAUDECODE:-}" ]; then echo claude
+  elif [ -n "${OPENCODE:-}" ]; then echo opencode
+  elif [ -n "${CODEX_THREAD_ID:-}" ]; then echo codex
+  else die "cannot tell which agent is calling; pass --agent"
+  fi
+}
+
+# --- run state -------------------------------------------------------------
+run_dir() { # run_dir <id>
+  [[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid id '$1'"
+  [ -d "$STATE_ROOT/$1" ] || die "no such subagent '$1'"
+  printf '%s\n' "$STATE_ROOT/$1"
+}
+
+# Record how a run ended. The first writer wins.
+finish() { # finish <dir> <state> <exit-code>
+  local tmp
+  tmp="$(mktemp "$1/.status.XXXXXX")"
+  printf '%s %s\n' "$2" "$3" > "$tmp"
+  ln "$tmp" "$1/status" 2>/dev/null || true
+  rm -f "$tmp"
+}
+
+# Window ids restart with the tmux server, so the window must also carry the id.
+window_alive() { # window_alive <dir>
+  local socket window owner
+  read -r window socket < "$1/window" 2>/dev/null || return 1
+  owner="$(tmux -S "$socket" display-message -p -t "$window" '#{@subagent}' 2>/dev/null)" || return 1
+  [ "$owner" = "$(basename "$1")" ]
+}
+
+run_status() { # run_status <dir> — "running -" until the run has ended
+  if [ ! -f "$1/status" ] && ! window_alive "$1"; then
+    finish "$1" lost 1                   # no-op when the run ended in between
+  fi
+  if [ -f "$1/status" ]; then cat "$1/status"; else echo "running -"; fi
+}
+
+all_ids() {
+  local dir
+  for dir in "$STATE_ROOT"/*/; do
+    [ ! -d "$dir" ] || basename "$dir"
+  done
+}
+
+count_running() {
+  local id count=0
+  for id in $(all_ids); do
+    case "$(run_status "$STATE_ROOT/$id")" in running*) count=$((count+1)) ;; esac
+  done
+  echo "$count"
+}
+
+# Counting the running children and opening a window must be one step, or
+# simultaneous spawns all pass the check.
+STAGING=""
+LOCK=""
+release() {
+  [ -z "$STAGING" ] || rm -rf "$STAGING"
+  [ -z "$LOCK" ] || rm -rf "$LOCK"
+  STAGING="" LOCK=""
+}
+lock() {
+  local dir="$STATE_ROOT/.lock" tries=0 owner
+  until mkdir "$dir" 2>/dev/null; do
+    owner="$(cat "$dir/pid" 2>/dev/null || true)"
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then rm -rf "$dir"; continue; fi
+    tries=$((tries+1))
+    [ "$tries" -lt 150 ] || die "another spawn holds $dir"
+    sleep 0.2
+  done
+  LOCK="$dir"
+  echo "$$" > "$dir/pid"
+}
+
+# --- commands --------------------------------------------------------------
+# Open a window running the child and print its id and tmux socket on one line,
+# because some tmux versions replace a newline in a format.
+open_window() { # open_window <name> <cwd> <command...>
+  local name="$1" cwd="$2" session="" format='#{window_id} #{socket_path}'
+  shift 2
+  if [ -n "${TMUX:-}" ]; then
+    session="$(tmux display-message -p -t "${TMUX_PANE:-}" '#{session_id}' 2>/dev/null)" || session=""
+  fi
+  if [ -n "$session" ]; then
+    tmux new-window -d -P -F "$format" -t "$session:" -n "$name" -c "$cwd" "$@"
+  else
+    tmux new-window -d -P -F "$format" -t "=$FALLBACK_SESSION:" -n "$name" -c "$cwd" "$@" 2>/dev/null ||
+      tmux new-session -d -P -F "$format" -s "$FALLBACK_SESSION" -x 200 -y 50 -n "$name" -c "$cwd" "$@"
+  fi
+}
+
+cmd_spawn() {
+  local agent="" name="task" model="" cwd="$PWD" write=0 timeout=1800 prompt_file="" prompt="" have_prompt=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --write) write=1; shift ;;
+      --) shift; prompt="$*"; have_prompt=1; break ;;
+      --agent|--name|--model|--cwd|--timeout|--prompt-file)
+        [ $# -ge 2 ] || die "$1 needs a value"
+        case "$1" in
+          --agent) agent="$2" ;;
+          --name) name="$2" ;;
+          --model) model="$2" ;;
+          --cwd) cwd="$2" ;;
+          --timeout) timeout="$2" ;;
+          --prompt-file) prompt_file="$2" ;;
+        esac
+        shift 2 ;;
+      *) die "unknown option '$1' (put the prompt after --)" ;;
+    esac
+  done
+  [ "${SUBAGENT_DEPTH:-0}" -eq 0 ] || die "a subagent cannot start subagents; do the work yourself"
+  is_number "$timeout" || die "--timeout needs a whole number of seconds"
+  [ -n "$agent" ] || agent="$(parent_agent)"
+  agent_argv "$agent" "$write" "$model"
+  command -v tmux >/dev/null || die "tmux is not installed"
+  command -v "$agent" >/dev/null || die "$agent is not installed"
+  [ -z "$prompt_file" ] || [ -r "$prompt_file" ] || die "cannot read $prompt_file"
+  cwd="$(cd -- "$cwd" 2>/dev/null && pwd)" || die "no such directory: $cwd"
+
+  name="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//' | cut -c1-32)"
+  name="${name:-task}"
+
+  # The run is prepared out of sight and renamed into place once its window is
+  # open, so every visible run has a window that can be checked.
+  mkdir -p "$STATE_ROOT"
+  trap release EXIT
+  STAGING="$(mktemp -d "$STATE_ROOT/.new.XXXXXX")"
+  if [ -n "$prompt_file" ]; then cat -- "$prompt_file" > "$STAGING/prompt"
+  elif [ "$have_prompt" -eq 1 ]; then printf '%s' "$prompt" > "$STAGING/prompt"
+  else cat > "$STAGING/prompt"
+  fi
+  [ -s "$STAGING/prompt" ] || die "empty prompt"
+  printf '%s\n' "$cwd" > "$STAGING/cwd"
+  printf '%s\n' "$timeout" > "$STAGING/timeout"
+  printf '%s\0' "${ARGV[@]}" > "$STAGING/argv"
+  # A window inherits the tmux server's environment; the child needs the caller's.
+  export -p > "$STAGING/env"
+
+  local id dir window socket
+  lock
+  [ "$(count_running)" -lt "$MAX_RUNNING" ] ||
+    die "$MAX_RUNNING subagents are already running; wait for one to finish"
+  while :; do
+    id="$name-$(printf '%04x' "$RANDOM")"
+    dir="$STATE_ROOT/$id"
+    [ -e "$dir" ] || break
+  done
+  open_window "$name" "$cwd" "$BASH" "$SELF" __run "$dir" > "$STAGING/window" ||
+    die "tmux could not open a window"
+  read -r window socket < "$STAGING/window"
+  tmux -S "$socket" set-option -w -t "$window" @subagent "$id"
+  mv "$STAGING" "$dir"
+  STAGING=""
+  release
+  printf '%s\n' "$id"
+}
+
+cmd_wait() {
+  local timeout="" deadline id dir state pending failed
+  if [ "${1:-}" = "--timeout" ]; then timeout="${2:-}"; shift 2 || die "--timeout needs a value"; fi
+  [ -z "$timeout" ] || is_number "$timeout" || die "--timeout needs a whole number of seconds"
+  [ $# -gt 0 ] || die "wait needs at least one id"
+  for id in "$@"; do run_dir "$id" >/dev/null; done
+  deadline=$((SECONDS + ${timeout:-0}))
+  while :; do
+    pending=0
+    for id in "$@"; do
+      dir="$(run_dir "$id")"
+      case "$(run_status "$dir")" in running*) pending=1 ;; esac
+    done
+    [ "$pending" -eq 1 ] || break
+    [ -z "$timeout" ] || [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 0.5
+  done
+  failed=0
+  for id in "$@"; do
+    state="$(run_status "$(run_dir "$id")")"
+    printf '%s %s\n' "$id" "$state"
+    case "$state" in succeeded*|running*) ;; *) failed=1 ;; esac
+  done
+  [ "$pending" -eq 0 ] || exit 124
+  exit "$failed"
+}
+
+cmd_result() {
+  [ $# -eq 1 ] || die "result needs one id"
+  local dir state code
+  dir="$(run_dir "$1")"
+  read -r state code <<< "$(run_status "$dir")"
+  [ "$state" != running ] || die "'$1' is still running"
+  [ ! -f "$dir/result" ] || cat "$dir/result"
+  if [ "$state" != succeeded ]; then
+    printf 'subagent: %s %s (exit %s)\n' "$1" "$state" "$code" >&2
+    [ ! -s "$dir/log" ] || tail -n 40 "$dir/log" >&2
+  fi
+  exit "$code"
+}
+
+cmd_list() {
+  local id
+  for id in $(all_ids); do printf '%s %s\n' "$id" "$(run_status "$STATE_ROOT/$id")"; done
+}
+
+cmd_stop() {
+  [ $# -gt 0 ] || die "stop needs at least one id"
+  local id dir window socket
+  for id in "$@"; do
+    dir="$(run_dir "$id")"
+    window_alive "$dir" || continue
+    finish "$dir" stopped 130
+    read -r window socket < "$dir/window"
+    # The child may finish, and take its window with it, at any moment.
+    tmux -S "$socket" kill-window -t "$window" 2>/dev/null || true
+  done
+}
+
+cmd_clean() {
+  [ $# -gt 0 ] || die "clean needs ids, or --all for every finished child"
+  local id dir all=0
+  if [ "$1" = "--all" ]; then
+    all=1
+    # shellcheck disable=SC2046
+    set -- $(all_ids)
+  fi
+  for id in "$@"; do
+    dir="$(run_dir "$id")"
+    case "$(run_status "$dir")" in
+      running*) [ "$all" -eq 1 ] || die "'$id' is still running; stop it first" ;;
+      *) rm -rf "$dir" ;;
+    esac
+  done
+}
+
+# Runs inside the child's window. The child gets its own process group so that
+# everything it started can be ended with it.
+CHILD=""
+WATCHDOG=""
+end_early() {
+  [ -z "$WATCHDOG" ] || kill -- "-$WATCHDOG" 2>/dev/null || true
+  kill_child
+  exit 129
+}
+kill_child() {
+  [ -n "$CHILD" ] || return 0
+  local tries=0
+  kill -TERM -- "-$CHILD" 2>/dev/null || return 0
+  while [ "$tries" -lt 25 ]; do
+    kill -0 -- "-$CHILD" 2>/dev/null || return 0
+    sleep 0.2
+    tries=$((tries+1))
+  done
+  kill -KILL -- "-$CHILD" 2>/dev/null || true
+}
+
+cmd_run() {
+  local dir="$1" arg code=0 viewer
+  ARGV=()
+  while IFS= read -r -d '' arg; do ARGV+=("$arg"); done < "$dir/argv"
+  cd -- "$(cat "$dir/cwd")"
+  : > "$dir/result"; : > "$dir/log"
+  printf '%s\n%s\n\n' "${ARGV[*]}" "$(cat "$dir/prompt")"
+  tail -q -f "$dir/log" "$dir/result" & viewer=$!
+
+  trap end_early HUP TERM INT
+  set -m
+  "${ARGV[@]}" < "$dir/prompt" > "$dir/result" 2> "$dir/log" & CHILD=$!
+  ( sleep "$(cat "$dir/timeout")"; finish "$dir" timed-out 124; kill_child ) & WATCHDOG=$!
+  set +m
+  wait "$CHILD" || code=$?
+  if [ -f "$dir/status" ]; then          # the watchdog is still ending the group
+    wait "$WATCHDOG" || true
+  else
+    kill -- "-$WATCHDOG" 2>/dev/null || true
+    if [ "$code" -eq 0 ]; then finish "$dir" succeeded 0; else finish "$dir" failed "$code"; fi
+    kill_child
+  fi
+  kill "$viewer" 2>/dev/null || true
+}
+
+# The environment is loaded at the top level because `declare -x`, which
+# `export -p` prints, would make every variable local inside a function.
+if [ "${1:-}" = "__run" ]; then
+  # The spawner moves the run into place right after opening this window.
+  for _ in $(seq 1 50); do [ -d "$2" ] && break; sleep 0.2; done
+  [ -d "$2" ] || exit 1
+  child_pane="${TMUX_PANE:-}" child_tmux="${TMUX:-}"
+  # shellcheck disable=SC1091
+  . "$2/env"
+  rm -f "$2/env"
+  export TMUX="$child_tmux" TMUX_PANE="$child_pane" SUBAGENT_DEPTH=1
+  # The child is a new session of its own, not a part of the caller's.
+  unset AI_AGENT CLAUDECODE PI_CODING_AGENT OPENCODE OPENCODE_PID CODEX_THREAD_ID
+  for var in $(compgen -e CLAUDE_CODE_ || true) $(compgen -e PI_SESSION_ || true); do
+    case "$var" in
+      CLAUDE_CODE_*SESSION*|CLAUDE_CODE_MESSAGING_*|CLAUDE_CODE_CHILD_*|CLAUDE_CODE_ENTRYPOINT|PI_SESSION_*) unset "$var" ;;
+    esac
+  done
+  cmd_run "$2"
+  exit
+fi
+
+command="${1:-}"
+[ $# -eq 0 ] || shift
+case "$command" in
+  spawn|wait|result|list|stop|clean) "cmd_$command" "$@" ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

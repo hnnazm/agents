@@ -37,7 +37,12 @@ Review the diff against its stated intent — the design, the acceptance criteri
 
 A single reviewer reads a diff once and finds what one pass finds. This harness trades tokens for recall by running **many narrow passes** whose findings are then **adversarially verified** and **swept for gaps**.
 
-**Execution modes.** With parallel subagents (Claude Code), run each finder angle as an independent subagent, concurrently — angles must not see each other's output, because independence is the point. Without subagents, run the same angles as *sequential passes yourself*, one at a time: after each angle, append its candidates to a list and deliberately reset your framing before the next (re-read the angle's charter, work the diff fresh). Independence is weaker in one context — compensate by never pruning a candidate during finding, only during verification.
+**Execution modes.** Run each finder angle as an independent subagent, concurrently, whenever you can start subagents. If you have a tool named `subagent`, call it once per angle in a single turn and load nothing else for it. Otherwise use a `tmux-subagents` skill if one is available, or the platform's own agent tool. Angles must not see each other's output, because independence is the point. Do this without asking first; choosing the deep pass already accepted the cost.
+
+- **Save the diff to a file outside the tracked tree and name it in every brief**, along with the repo path and the change's stated intent. A read-only subagent can't run `git`.
+- **When the platform limits how many run at once, start the remaining angles as slots free up.** Don't drop or merge angles to fit.
+
+Only when no subagent can be started, run the same angles as *sequential passes yourself*, one at a time: after each angle, append its candidates to a list and deliberately reset your framing before the next (re-read the angle's charter, work the diff fresh). Independence is weaker in one context — compensate by never pruning a candidate during finding, only during verification. State in the report's coverage which mode ran.
 
 **One report, filled in stages.** Every agent works on the same finding block from `templates/review.md` (relative to this skill), and only the lead reviewer writes `REVIEW.md`:
 

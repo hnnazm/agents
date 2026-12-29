@@ -30,6 +30,7 @@ One source of truth. Edit a skill once; every platform sees the change (symlinks
 │   └── pi.conf
 ├── scripts/sync         # Install/refresh artifacts into each platform
 ├── scripts/check        # Lint artifacts (frontmatter, references, collisions)
+├── tests/               # Behavior tests for scripts that skills ship
 └── AGENTS.md        # Conventions for anyone (human or agent) editing this repo
 ```
 
@@ -56,6 +57,7 @@ By default `sync` only touches platforms it detects (e.g. `~/.claude` exists). U
 | Add a prompt | Add `prompts/<name>.md`, run `scripts/sync` |
 | Support a new platform | Add `platforms/<name>.conf` (copy an existing one), run `scripts/sync <name>` |
 | Validate before installing | `scripts/check` — lints frontmatter, references, name collisions |
+| Test the subagent launcher | `tests/tmux-subagents [name-filter]` — stub agents in private tmux servers; needs tmux, and Node 22.18+ for the Pi extension |
 | Rename/delete an artifact | Rename it here, then `scripts/sync --prune` to drop the dangling link |
 | Copy instead of link | `scripts/sync --copy` (good for machines without symlinks) |
 | Remove what was installed | `scripts/sync --unlink` (only removes links pointing back here) |

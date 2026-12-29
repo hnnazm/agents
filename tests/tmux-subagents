@@ -1,0 +1,364 @@
+#!/usr/bin/env bash
+#
+# tmux-subagents — exercise the subagent launcher against stub agent CLIs in a
+# private tmux servers, so no model is called and no real session is touched.
+# Cases are independent and run concurrently, a few at a time.
+#
+# Usage: tests/tmux-subagents [name-filter]
+#
+set -uo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+SUBAGENT="$REPO_ROOT/skills/tmux-subagents/scripts/subagent"
+FILTER="${1:-}"
+MAX_PARALLEL=6
+
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/subagent-test.XXXXXX")"
+unset TMUX TMUX_PANE AI_AGENT CLAUDECODE PI_CODING_AGENT OPENCODE OPENCODE_PERMISSION CODEX_THREAD_ID
+unset SUBAGENT_DEPTH SUBAGENT_MAX SUBAGENT_HOME
+cleanup() {
+  local dir
+  for dir in "$ROOT"/case.*; do
+    [ -d "$dir" ] && TMUX_TMPDIR="$dir" tmux kill-server 2>/dev/null
+  done
+  rm -rf "$ROOT"
+}
+trap cleanup EXIT
+
+# A stub agent records its arguments and stdin, then does what the prompt says.
+mkdir -p "$ROOT/bin"
+cat > "$ROOT/bin/stub" <<'STUB'
+#!/usr/bin/env bash
+prompt="$(cat)"
+printf '%s\n' "$@" > "$STUB_DIR/$(basename "$0").args"
+printf '%s' "${OPENCODE_PERMISSION:-}" > "$STUB_DIR/$(basename "$0").permission"
+printf '%s' "$prompt" > "$STUB_DIR/$(basename "$0").prompt"
+case "$prompt" in
+  "say "*)   echo "${prompt#say }" ;;
+  "exit "*)  echo "partial answer"; echo "stub error" >&2; exit "${prompt#exit }" ;;
+  "env "*)   printenv "${prompt#env }" ;;
+  "pwd")     pwd ;;
+  "window")  tmux display-message -p -t "$TMUX_PANE" '#{session_name}' ;;
+  "sleep "*) echo $$ > "$STUB_DIR/pid"; start="$(date +%s)"; sleep "${prompt#sleep }"; echo "$start $(date +%s)" ;;
+  *)         echo "ok" ;;
+esac
+STUB
+chmod +x "$ROOT/bin/stub"
+for cli in claude pi codex opencode; do ln -s stub "$ROOT/bin/$cli"; done
+export PATH="$ROOT/bin:$PATH"
+
+fail() { printf '    %s\n' "$*"; return 1; }
+eq() { [ "$1" = "$2" ] || fail "expected '$2', got '$1'"; }
+has() { case "$1" in *"$2"*) ;; *) fail "expected '$2' in: $1" ;; esac; }
+lacks() { case "$1" in *"$2"*) fail "unexpected '$2' in: $1" ;; esac; }
+
+COUNT=0
+it() { # it <name> <function>
+  case "$1" in *"$FILTER"*) ;; *) return 0 ;; esac
+  while [ "$(jobs -rp | wc -l)" -ge "$MAX_PARALLEL" ]; do sleep 0.1; done
+  COUNT=$((COUNT+1))
+  run_case "$ROOT/case.$COUNT" "$@" > "$ROOT/report.$COUNT" 2>&1 &
+}
+
+run_case() { # run_case <dir> <name> <function>
+  mkdir "$1"
+  # The default tmux socket lives in the case directory, away from the user's
+  # server. Not an `if ( … )`: bash ignores set -e inside a condition.
+  ( set -e
+    export STUB_DIR="$1" SUBAGENT_HOME="$1/state" TMUX_TMPDIR="$1"
+    cd "$1"
+    "$3" )
+  if [ $? -eq 0 ]; then printf 'ok    %s\n' "$2"; else printf 'FAIL  %s\n' "$2"; fi
+  TMUX_TMPDIR="$1" tmux kill-server 2>/dev/null
+}
+
+run() { # run <spawn args...> — spawn, wait, print the result
+  local id
+  id="$("$SUBAGENT" spawn "$@")" || return
+  "$SUBAGENT" wait "$id" >/dev/null || true
+  "$SUBAGENT" result "$id"
+}
+
+# --- one child --------------------------------------------------------------
+answer_and_exit_code() {
+  local id rc=0
+  eq "$(run --agent claude -- 'say hello')" "hello"
+  has "$(run --agent claude -- 'window')" "subagents"
+  id="$("$SUBAGENT" spawn --agent claude -- 'exit 3')"
+  "$SUBAGENT" wait "$id" > waited || rc=$?
+  eq "$rc" 1
+  has "$(cat waited)" "failed 3"
+  rc=0; "$SUBAGENT" result "$id" > out 2> err || rc=$?
+  eq "$rc" 3
+  has "$(cat out)" "partial answer"
+  has "$(cat err)" "stub error"
+}
+it "a child's answer and exit code come back through its tmux window" answer_and_exit_code
+
+caller_session() {
+  tmux new-session -d -s caller
+  tmux new-session -d -s other
+  TMUX="$(tmux display-message -p -t caller '#{socket_path},#{pid},0')"
+  TMUX_PANE="$(tmux display-message -p -t caller '#{pane_id}')"
+  export TMUX TMUX_PANE
+  eq "$(run --agent claude -- window)" caller
+}
+it "a child's window opens in the caller's session" caller_session
+
+caller_environment() {
+  tmux new-session -d -s existing
+  export CALLER_ONLY='a "quoted" $value'
+  eq "$(run --agent pi -- 'env CALLER_ONLY')" 'a "quoted" $value'
+  [ -z "$(find "$SUBAGENT_HOME" -name env)" ] || fail "environment file left on disk"
+}
+it "a child sees the caller's environment, not the tmux server's" caller_environment
+
+read_only_by_default() {
+  run --agent claude -- 'say x' >/dev/null
+  has "$(tr '\n' ' ' < claude.args)" "--tools Read,Grep,Glob"
+  run --agent claude --write -- 'say x' >/dev/null
+  lacks "$(cat claude.args)" "--tools"
+  run --agent pi -- 'say x' >/dev/null
+  has "$(tr '\n' ' ' < pi.args)" "--tools read,grep,find,ls"
+  has "$(cat pi.args)" "--no-mcp"
+  run --agent pi --write -- 'say x' >/dev/null
+  lacks "$(cat pi.args)" "--tools"
+}
+it "a child is read-only unless spawned with --write" read_only_by_default
+
+parent_cli() {
+  AI_AGENT=claude-code_1_agent PI_CODING_AGENT=true run -- 'say x' >/dev/null
+  [ -f claude.args ] || fail "the innermost agent (claude) was not used"
+  AI_AGENT=pi CLAUDECODE=1 run --model some/model -- 'say x' >/dev/null
+  has "$(tr '\n' ' ' < pi.args)" "--model some/model"
+  if run -- 'say x' 2> err; then fail "spawned without knowing which CLI to use"; fi
+  has "$(cat err)" "--agent"
+}
+it "a child uses its parent's CLI" parent_cli
+
+codex_and_opencode() {
+  eq "$(run --agent codex --model m -- 'say x')" x
+  eq "$(tr '\n' ' ' < codex.args)" "exec --ephemeral --skip-git-repo-check --sandbox read-only --model m "
+  run --agent codex --write -- 'say x' >/dev/null
+  has "$(tr '\n' ' ' < codex.args)" "--sandbox workspace-write"
+  eq "$(OPENCODE=1 run --model p/m -- 'say x')" x
+  eq "$(tr '\n' ' ' < opencode.args)" "run --model p/m "
+  has "$(cat opencode.permission)" '"*":"deny"'
+  run --agent opencode --write -- 'say x' >/dev/null
+  has "$(cat opencode.args)" "--auto"
+  lacks "$(cat opencode.permission)" '"*":"deny"'
+  has "$(cat opencode.permission)" '"task":"deny"'
+  eq "$(CODEX_THREAD_ID=1 run -- 'say y')" y
+}
+it "each CLI gets its own headless and permission flags" codex_and_opencode
+
+# --- several children and failures ------------------------------------------
+gone() { # gone <pid> — wait briefly for a process to exit
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    kill -0 "$1" 2>/dev/null || return 0
+    sleep 0.2
+  done
+  fail "process $1 is still alive"
+}
+started() { # started — wait for the stub to record its pid
+  local _
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    [ -s pid ] && return 0
+    sleep 0.2
+  done
+  fail "the child never started"
+}
+
+parallel_children() {
+  local a b c start_a end_a start_b end_b
+  a="$("$SUBAGENT" spawn --agent claude --name same -- 'sleep 3')"
+  b="$("$SUBAGENT" spawn --agent pi --name same -- 'sleep 3')"
+  c="$("$SUBAGENT" spawn --agent claude --name same -- 'say third')"
+  has "$("$SUBAGENT" list)" "$a running"
+  "$SUBAGENT" wait "$a" "$b" "$c" >/dev/null
+  read -r start_a end_a <<< "$("$SUBAGENT" result "$a")"
+  read -r start_b end_b <<< "$("$SUBAGENT" result "$b")"
+  [ "$start_b" -lt "$end_a" ] && [ "$start_a" -lt "$end_b" ] || fail "children did not overlap"
+  eq "$("$SUBAGENT" result "$c")" "third"
+}
+it "parallel children overlap and keep their results separate" parallel_children
+
+timeout_kills() {
+  local id rc=0
+  id="$("$SUBAGENT" spawn --agent claude --timeout 1 -- 'sleep 60')"
+  started
+  "$SUBAGENT" wait --timeout 15 "$id" > waited || rc=$?
+  eq "$rc" 1
+  eq "$(cat waited)" "$id timed-out 124"
+  gone "$(cat pid)"
+}
+it "a child that outlives its timeout is killed and reported" timeout_kills
+
+wait_timeout() {
+  local id rc=0
+  id="$("$SUBAGENT" spawn --agent claude -- 'sleep 30')"
+  "$SUBAGENT" wait --timeout 1 "$id" > waited || rc=$?
+  eq "$rc" 124
+  eq "$(cat waited)" "$id running -"
+}
+bad_wait_timeout() {
+  local id rc=0
+  id="$("$SUBAGENT" spawn --agent claude -- 'say x')"
+  "$SUBAGENT" wait --timeout abc "$id" 2> err || rc=$?
+  eq "$rc" 2
+  has "$(cat err)" "whole number of seconds"
+}
+it "wait rejects a timeout that is not a number" bad_wait_timeout
+it "wait gives up without ending the child" wait_timeout
+
+closed_window() {
+  local id
+  id="$("$SUBAGENT" spawn --agent claude -- 'sleep 60')"
+  started
+  tmux kill-window -t "$(cut -d" " -f1 "$SUBAGENT_HOME/$id/window")"
+  has "$("$SUBAGENT" wait --timeout 15 "$id" || true)" "$id lost"
+  gone "$(cat pid)"
+}
+it "closing a child's window ends its process and reports it lost" closed_window
+
+nothing_left() {
+  local id _
+  id="$("$SUBAGENT" spawn --agent claude -- 'sleep 60')"
+  started
+  "$SUBAGENT" stop "$id"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pgrep -f "$SUBAGENT_HOME/$id" >/dev/null || return 0
+    sleep 0.3
+  done
+  fail "still running: $(pgrep -fl "$SUBAGENT_HOME/$id")"
+}
+it "ending a child early leaves no launcher process behind" nothing_left
+
+stop_one() {
+  local id other
+  tmux new-session -d -s user -n mine
+  other="$("$SUBAGENT" spawn --agent pi -- 'sleep 30')"
+  started; rm pid
+  id="$("$SUBAGENT" spawn --agent claude -- 'sleep 60')"
+  started
+  "$SUBAGENT" stop "$id"
+  has "$("$SUBAGENT" wait --timeout 5 "$id" || true)" "$id stopped"
+  gone "$(cat pid)"
+  has "$("$SUBAGENT" list)" "$other running"
+  has "$(tmux list-windows -a -F '#{window_name}')" "mine"
+}
+it "stop ends only the named child" stop_one
+
+clean_finished() {
+  local done_id live
+  done_id="$("$SUBAGENT" spawn --agent claude -- 'say x')"
+  live="$("$SUBAGENT" spawn --agent claude -- 'sleep 30')"
+  "$SUBAGENT" wait "$done_id" >/dev/null
+  if "$SUBAGENT" clean "$live" 2>/dev/null; then fail "removed a running child"; fi
+  if "$SUBAGENT" clean ../state 2>/dev/null; then fail "accepted a path as an id"; fi
+  "$SUBAGENT" clean "$done_id"
+  eq "$("$SUBAGENT" list | cut -d' ' -f1)" "$live"
+}
+it "clean removes finished runs and refuses running ones" clean_finished
+
+hostile_input() {
+  local prompt
+  prompt="$(printf '%s\n' "it's \"quoted\" \$(touch pwned) \`touch pwned\`" '; touch pwned #' '-- --write \n %s' 'ünï')"
+  mkdir "dir with 'space"
+  run --agent claude --cwd "dir with 'space" --name 'Odd; Name $(x)' -- "$prompt" >/dev/null
+  eq "$(cat claude.prompt)" "$prompt"
+  printf '%s' "$prompt" | "$SUBAGENT" spawn --agent pi > id
+  "$SUBAGENT" wait "$(cat id)" >/dev/null
+  eq "$(cat pi.prompt)" "$prompt"
+  [ -z "$(find . -name pwned)" ] || fail "the prompt was evaluated by a shell"
+  has "$(run --agent claude --cwd "dir with 'space" -- pwd)" "dir with 'space"
+  if "$SUBAGENT" spawn --agent claude -- '' 2>/dev/null; then fail "accepted an empty prompt"; fi
+}
+it "hostile prompts and paths with spaces arrive intact" hostile_input
+
+cap() {
+  local _
+  export SUBAGENT_MAX=2
+  for _ in 1 2 3 4 5; do "$SUBAGENT" spawn --agent claude -- 'sleep 20' >> ids 2>> errs & done
+  wait
+  eq "$(wc -l < ids | tr -d ' ')" 2
+  has "$(cat errs)" "2 subagents are already running"
+  "$SUBAGENT" stop $(cat ids)
+  eq "$(run --agent claude -- 'say free')" "free"
+}
+it "the cap holds under simultaneous spawns" cap
+
+no_nesting() {
+  has "$(run --agent claude -- 'env SUBAGENT_DEPTH')" 1
+  if SUBAGENT_DEPTH=1 "$SUBAGENT" spawn --agent claude -- 'say x' 2> err; then fail "a child spawned a child"; fi
+  has "$(cat err)" "do the work yourself"
+}
+it "a child cannot spawn children" no_nesting
+
+missing_tools() {
+  mkdir only; ln -s "$(command -v bash)" only/bash
+  local tool
+  for tool in dirname basename sed tr cut mkdir cat env; do ln -s "$(command -v $tool)" "only/$tool"; done
+  if PATH="$PWD/only" "$SUBAGENT" spawn --agent claude -- 'say x' 2> err; then fail "spawned without tmux"; fi
+  has "$(cat err)" "tmux is not installed"
+  ln -s "$(command -v tmux)" only/tmux
+  if PATH="$PWD/only" "$SUBAGENT" spawn --agent claude -- 'say x' 2> err; then fail "spawned without the CLI"; fi
+  has "$(cat err)" "claude is not installed"
+}
+it "a missing CLI or tmux is a clear error" missing_tools
+
+# --- Pi extension -----------------------------------------------------------
+pi_tool() { # pi_tool <params-json> [abort-after-ms]
+  export PI_CODING_AGENT_DIR="$PWD/pi-agent"
+  mkdir -p "$PI_CODING_AGENT_DIR/skills"
+  [ -e "$PI_CODING_AGENT_DIR/skills/tmux-subagents" ] ||
+    ln -s "$REPO_ROOT/skills/tmux-subagents" "$PI_CODING_AGENT_DIR/skills/tmux-subagents"
+  node "$REPO_ROOT/tests/pi-extension-driver.mjs" "$@" 2>/dev/null
+}
+
+pi_answer() {
+  mkdir work
+  eq "$(pi_tool '{"task":"say it'\''s \"$HOME\""}')" "it's \"\$HOME\""
+  has "$(tr '\n' ' ' < pi.args)" "--tools read,grep,find,ls"
+  has "$(pi_tool '{"task":"pwd","cwd":"work","write":true}')" "/work"
+  lacks "$(cat pi.args)" "--tools"
+  eq "$("$SUBAGENT" list)" ""
+}
+it "the Pi tool returns a child's answer" pi_answer
+
+pi_model() {
+  pi_tool '{"task":"say x"}' >/dev/null
+  has "$(tr '\n' ' ' < pi.args)" "--model parent/current/model"
+  pi_tool '{"task":"say x","agent":"claude"}' >/dev/null
+  lacks "$(cat claude.args)" "--model"
+}
+it "the Pi child uses the parent's current model" pi_model
+
+pi_failure() {
+  local out
+  out="$(pi_tool '{"task":"exit 3"}')"
+  has "$out" "ERROR:"; has "$out" "stub error"; has "$out" "partial answer"
+}
+it "a failed Pi child is a tool error" pi_failure
+
+pi_cancel() {
+  has "$(pi_tool '{"task":"sleep 60"}' 3000)" "ERROR:"
+  gone "$(cat pid)"
+  has "$("$SUBAGENT" list)" "stopped"
+}
+it "cancelling the Pi tool stops the child" pi_cancel
+
+pi_absent() {
+  eq "$(SUBAGENT_DEPTH=1 pi_tool '{"task":"say x"}')" "no tool"
+  rm pi-agent/skills/tmux-subagents; mkdir pi-agent/skills/tmux-subagents
+  eq "$(pi_tool '{"task":"say x"}')" "no tool"
+}
+it "the Pi tool is absent inside a child and without the skill" pi_absent
+
+# --- summary ----------------------------------------------------------------
+wait
+for i in $(seq 1 "$COUNT"); do cat "$ROOT/report.$i"; done
+failed="$(cat "$ROOT"/report.* 2>/dev/null | grep -c '^FAIL')"
+printf '\n%d passed, %d failed\n' "$((COUNT-failed))" "$failed"
+[ "$COUNT" -gt 0 ] && [ "$failed" -eq 0 ]
