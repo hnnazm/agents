@@ -11,7 +11,7 @@ Everything you write that outlives the session — commit messages, branch names
 - **Comments describe the code, not the change.** A comment says why the code is the way it is — a constraint, an invariant, a non-obvious reason — and stays true until the code changes. Never narrate the edit ("added", "now returns", "previously", "changed from", "no longer", "new"); git history records that. Don't comment what the code already says, and don't add comments or docstrings to code you didn't otherwise change.
 - **Commit messages and PR/MR descriptions follow the repository.** Read recent `git log`, merged PRs, and any PR template for format, tense, length, and sections before writing. Describe the change and why it was made. Don't list every file touched, don't add `Summary`/`Test plan` scaffolding the project doesn't use, and don't close with offers or pleasantries.
 - **Write in the codebase's voice.** Plain, specific, technical. No first person about yourself ("I added", "I've updated"), no emoji, no promotional adjectives ("robust", "comprehensive", "seamless", "production-ready").
-- **Branch names follow the repository's convention.** Never prefix one with a model or tool name (`claude/`, `codex/`, `ai/`).
+- **Branch names follow the repository's convention.** Never prefix one with a model or tool name (`claude/`, `ai/`).
 - **Your working files stay out of the history.** Plans, notes, analysis, and scratch scripts you wrote for your own process are never committed. If one is worth keeping, it becomes a doc the project would keep, rewritten for that reader.
 
 Session context belongs in your reply to me: what you did, how you verified it, and what is left open.

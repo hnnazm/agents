@@ -161,7 +161,7 @@ for conf in platforms/*.conf; do
     [ -n "$src" ] && [ -n "$tgt" ] || continue
     [ -d "$src" ] || [ -f "$src" ] || err "$conf: mapping source '$src' is not a file or directory in this repo"
     case "$mode" in
-      mcp-json|mcp-toml)
+      mcp-json)
         [ -d "$src" ] || { err "$conf: MCP mapping source '$src' must be a directory"; continue; }
         for token in "$@"; do
           case "$token" in

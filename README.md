@@ -83,7 +83,7 @@ Every directory under `skills/` follows the [Agent Skills specification](https:/
 
 ## Portability notes
 
-- Canonical artifacts are plain Markdown/JSON — no platform lock-in. `SKILL.md` is an open standard (agentskills.io) supported by Claude Code, Codex, and 30+ other tools.
+- Canonical artifacts are plain Markdown/JSON — no platform lock-in. `SKILL.md` is an open standard (agentskills.io) supported by Claude Code and 30+ other tools.
 - Skills are self-contained: each carries its own templates and never reads a sibling, so an install that ships a subset still works. `scripts/check` enforces this.
 - Not every artifact maps to every platform natively. Adapters map what fits and document the rest.
 - `scripts/check` is dependency-free POSIX-ish Bash. `scripts/sync` uses POSIX-ish Bash for normal link/copy mappings and requires `python3` only for generated MCP config mappings. Paths with spaces are not supported in `.conf` mappings.
