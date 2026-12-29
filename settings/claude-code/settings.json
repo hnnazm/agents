@@ -48,5 +48,12 @@
   "skipDangerousModePermissionPrompt": true,
   "theme": "auto",
   "editorMode": "vim",
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "syncClaudeAiSkills": false,
+  "skillOverrides": {
+    "design-doc": "off",
+    "threat-model": "off",
+    "triage": "off",
+    "tdd-loop": "off"
+  }
 }
