@@ -22,6 +22,7 @@ subagent wait "$id"
 subagent result "$id"
 ```
 
+- `spawn` returns as soon as the child has started and prints its id, which every other command needs. Don't put it in the background with `&`; `$!` is not the id.
 - For a long brief, or one with quotes and code in it, pass `--prompt-file FILE` or pipe the prompt on stdin instead of quoting it.
 - A child runs the same agent CLI as you. `--agent claude`, `codex`, `opencode`, or `pi` picks another; `--model` picks a model by that CLI's own name for it.
 - `--cwd DIR` sets where the child works; the default is your current directory.
