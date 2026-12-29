@@ -3,7 +3,7 @@
 # subagent — run a coding agent CLI as a headless child in its own tmux window.
 #
 # Usage:
-#   subagent spawn [--agent claude|pi] [--name NAME] [--model MODEL]
+#   subagent spawn [--agent claude|codex|opencode|pi] [--name NAME] [--model MODEL]
 #                  [--cwd DIR] [--write] [--timeout SECONDS]
 #                  [--prompt-file FILE | -- PROMPT]
 #                  print the new child's id; the prompt is read from stdin when
@@ -49,10 +49,21 @@ agent_argv() { # agent_argv <agent> <write:0|1> <model>
       else
         ARGV+=(--strict-mcp-config --tools Read,Grep,Glob)
       fi ;;
+    codex)
+      ARGV=(codex exec --ephemeral --skip-git-repo-check)
+      if [ "$write" -eq 1 ]; then ARGV+=(--sandbox workspace-write)
+      else ARGV+=(--sandbox read-only)
+      fi ;;
+    opencode)
+      if [ "$write" -eq 1 ]; then
+        ARGV=(env 'OPENCODE_PERMISSION={"task":"deny"}' opencode run --auto)
+      else
+        ARGV=(env 'OPENCODE_PERMISSION={"*":"deny","read":"allow","grep":"allow","glob":"allow","list":"allow"}' opencode run)
+      fi ;;
     pi)
       ARGV=(pi -p --no-session)
       [ "$write" -eq 1 ] || ARGV+=(--no-mcp --tools read,grep,find,ls) ;;
-    *) die "unknown agent '$agent' (use claude or pi)" ;;
+    *) die "unknown agent '$agent' (use claude, codex, opencode, or pi)" ;;
   esac
   [ -z "$model" ] || ARGV+=(--model "$model")
 }
@@ -61,11 +72,15 @@ agent_argv() { # agent_argv <agent> <write:0|1> <model>
 # through nested agents, so they only decide when it is unset.
 parent_agent() {
   case "${AI_AGENT:-}" in
-    claude*) echo claude; return ;;
-    pi*)     echo pi; return ;;
+    claude*)   echo claude; return ;;
+    codex*)    echo codex; return ;;
+    opencode*) echo opencode; return ;;
+    pi*)       echo pi; return ;;
   esac
   if [ -n "${PI_CODING_AGENT:-}" ]; then echo pi
   elif [ -n "${CLAUDECODE:-}" ]; then echo claude
+  elif [ -n "${OPENCODE:-}" ]; then echo opencode
+  elif [ -n "${CODEX_THREAD_ID:-}" ]; then echo codex
   else die "cannot tell which agent is calling; pass --agent"
   fi
 }
@@ -180,7 +195,7 @@ cmd_spawn() {
   [ -n "$agent" ] || agent="$(parent_agent)"
   agent_argv "$agent" "$write" "$model"
   command -v tmux >/dev/null || die "tmux is not installed"
-  command -v "${ARGV[0]}" >/dev/null || die "${ARGV[0]} is not installed"
+  command -v "$agent" >/dev/null || die "$agent is not installed"
   [ -z "$prompt_file" ] || [ -r "$prompt_file" ] || die "cannot read $prompt_file"
   cwd="$(cd -- "$cwd" 2>/dev/null && pwd)" || die "no such directory: $cwd"
 
@@ -356,7 +371,7 @@ if [ "${1:-}" = "__run" ]; then
   rm -f "$2/env"
   export TMUX="$child_tmux" TMUX_PANE="$child_pane" SUBAGENT_DEPTH=1
   # The child is a new session of its own, not a part of the caller's.
-  unset AI_AGENT CLAUDECODE PI_CODING_AGENT
+  unset AI_AGENT CLAUDECODE PI_CODING_AGENT OPENCODE OPENCODE_PID CODEX_THREAD_ID
   for var in $(compgen -e CLAUDE_CODE_ || true) $(compgen -e PI_SESSION_ || true); do
     case "$var" in
       CLAUDE_CODE_*SESSION*|CLAUDE_CODE_MESSAGING_*|CLAUDE_CODE_CHILD_*|CLAUDE_CODE_ENTRYPOINT|PI_SESSION_*) unset "$var" ;;

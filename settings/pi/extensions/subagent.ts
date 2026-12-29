@@ -15,7 +15,7 @@ const MAX_ANSWER_CHARS = 50_000;
 interface SubagentParams {
 	task: string;
 	name?: string;
-	agent?: "pi" | "claude";
+	agent?: "pi" | "claude" | "codex" | "opencode";
 	model?: string;
 	cwd?: string;
 	write?: boolean;
@@ -63,7 +63,7 @@ export default function (pi: ExtensionAPI) {
 			properties: {
 				task: { type: "string", description: "Goal, starting paths, what is out of scope, and the shape of the answer" },
 				name: { type: "string", description: "Short name for the tmux window" },
-				agent: { type: "string", enum: ["pi", "claude"], description: "Agent CLI to run; default pi" },
+				agent: { type: "string", enum: ["pi", "claude", "codex", "opencode"], description: "Agent CLI to run; default pi" },
 				model: { type: "string", description: "Model name as that CLI spells it; default is the current model for pi" },
 				cwd: { type: "string", description: "Working directory; default is the current one" },
 				write: {

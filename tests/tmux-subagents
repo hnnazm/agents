@@ -14,7 +14,7 @@ FILTER="${1:-}"
 MAX_PARALLEL=6
 
 ROOT="$(mktemp -d "${TMPDIR:-/tmp}/subagent-test.XXXXXX")"
-unset TMUX TMUX_PANE AI_AGENT CLAUDECODE PI_CODING_AGENT
+unset TMUX TMUX_PANE AI_AGENT CLAUDECODE PI_CODING_AGENT OPENCODE OPENCODE_PERMISSION CODEX_THREAD_ID
 unset SUBAGENT_DEPTH SUBAGENT_MAX SUBAGENT_HOME
 cleanup() {
   local dir
@@ -31,6 +31,7 @@ cat > "$ROOT/bin/stub" <<'STUB'
 #!/usr/bin/env bash
 prompt="$(cat)"
 printf '%s\n' "$@" > "$STUB_DIR/$(basename "$0").args"
+printf '%s' "${OPENCODE_PERMISSION:-}" > "$STUB_DIR/$(basename "$0").permission"
 printf '%s' "$prompt" > "$STUB_DIR/$(basename "$0").prompt"
 case "$prompt" in
   "say "*)   echo "${prompt#say }" ;;
@@ -134,6 +135,22 @@ parent_cli() {
   has "$(cat err)" "--agent"
 }
 it "a child uses its parent's CLI" parent_cli
+
+codex_and_opencode() {
+  eq "$(run --agent codex --model m -- 'say x')" x
+  eq "$(tr '\n' ' ' < codex.args)" "exec --ephemeral --skip-git-repo-check --sandbox read-only --model m "
+  run --agent codex --write -- 'say x' >/dev/null
+  has "$(tr '\n' ' ' < codex.args)" "--sandbox workspace-write"
+  eq "$(OPENCODE=1 run --model p/m -- 'say x')" x
+  eq "$(tr '\n' ' ' < opencode.args)" "run --model p/m "
+  has "$(cat opencode.permission)" '"*":"deny"'
+  run --agent opencode --write -- 'say x' >/dev/null
+  has "$(cat opencode.args)" "--auto"
+  lacks "$(cat opencode.permission)" '"*":"deny"'
+  has "$(cat opencode.permission)" '"task":"deny"'
+  eq "$(CODEX_THREAD_ID=1 run -- 'say y')" y
+}
+it "each CLI gets its own headless and permission flags" codex_and_opencode
 
 # --- several children and failures ------------------------------------------
 gone() { # gone <pid> — wait briefly for a process to exit
