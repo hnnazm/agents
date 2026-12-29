@@ -273,6 +273,54 @@ missing_tools() {
 }
 it "a missing CLI or tmux is a clear error" missing_tools
 
+# --- Pi extension -----------------------------------------------------------
+pi_tool() { # pi_tool <params-json> [abort-after-ms]
+  export PI_CODING_AGENT_DIR="$PWD/pi-agent"
+  mkdir -p "$PI_CODING_AGENT_DIR/skills"
+  [ -e "$PI_CODING_AGENT_DIR/skills/tmux-subagents" ] ||
+    ln -s "$REPO_ROOT/skills/tmux-subagents" "$PI_CODING_AGENT_DIR/skills/tmux-subagents"
+  node "$REPO_ROOT/tests/pi-extension-driver.mjs" "$@" 2>/dev/null
+}
+
+pi_answer() {
+  mkdir work
+  eq "$(pi_tool '{"task":"say it'\''s \"$HOME\""}')" "it's \"\$HOME\""
+  has "$(tr '\n' ' ' < pi.args)" "--tools read,grep,find,ls"
+  has "$(pi_tool '{"task":"pwd","cwd":"work","write":true}')" "/work"
+  lacks "$(cat pi.args)" "--tools"
+  eq "$("$SUBAGENT" list)" ""
+}
+it "the Pi tool returns a child's answer" pi_answer
+
+pi_model() {
+  pi_tool '{"task":"say x"}' >/dev/null
+  has "$(tr '\n' ' ' < pi.args)" "--model parent/current/model"
+  pi_tool '{"task":"say x","agent":"claude"}' >/dev/null
+  lacks "$(cat claude.args)" "--model"
+}
+it "the Pi child uses the parent's current model" pi_model
+
+pi_failure() {
+  local out
+  out="$(pi_tool '{"task":"exit 3"}')"
+  has "$out" "ERROR:"; has "$out" "stub error"; has "$out" "partial answer"
+}
+it "a failed Pi child is a tool error" pi_failure
+
+pi_cancel() {
+  has "$(pi_tool '{"task":"sleep 60"}' 3000)" "ERROR:"
+  gone "$(cat pid)"
+  has "$("$SUBAGENT" list)" "stopped"
+}
+it "cancelling the Pi tool stops the child" pi_cancel
+
+pi_absent() {
+  eq "$(SUBAGENT_DEPTH=1 pi_tool '{"task":"say x"}')" "no tool"
+  rm pi-agent/skills/tmux-subagents; mkdir pi-agent/skills/tmux-subagents
+  eq "$(pi_tool '{"task":"say x"}')" "no tool"
+}
+it "the Pi tool is absent inside a child and without the skill" pi_absent
+
 # --- summary ----------------------------------------------------------------
 wait
 for i in $(seq 1 "$COUNT"); do cat "$ROOT/report.$i"; done

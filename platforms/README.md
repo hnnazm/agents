@@ -28,7 +28,7 @@ Platform settings files use the same file-source form, for example `settings/pi/
 
 - `claude-code.conf` — skills and prompts into `~/.claude`, settings, keybindings, and global instructions as `~/.claude/CLAUDE.md`, plus generated `~/.mcp.json`.
 - `codex.conf` — skills, prompts, and global instructions as `AGENTS.md` into `~/.config/codex`, plus generated `config.toml`.
-- `pi.conf` — skills, prompts, settings, keybindings, models, global instructions as `AGENTS.md`, and generated MCP config into `~/.pi/agent`.
+- `pi.conf` — skills, prompts, settings, keybindings, models, the `subagent` extension, global instructions as `AGENTS.md`, and generated MCP config into `~/.pi/agent`.
 
 ## Add a platform
 
