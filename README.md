@@ -11,7 +11,7 @@ canonical artifacts          adapters                installed into
 ──────────────────          ─────────               ──────────────
 skills/   ┐                 platforms/claude-code   ~/.config/claude/{skills,commands}, ~/.mcp.json
 prompts/  ├─► scripts/sync ───► platforms/codex     ──► ~/.config/codex/{skills,prompts}, config.toml
-mcp/      ┘                 platforms/pi            ~/.config/pi/agent/{skills,prompts,mcp.json}
+mcp/      ┘                 platforms/pi            ~/.pi/agent/{skills,prompts,mcp.json}
 ```
 
 One source of truth. Edit a skill once; every platform sees the change (symlinks) or gets it on the next `scripts/sync` (copies).
