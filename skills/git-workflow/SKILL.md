@@ -125,7 +125,7 @@ The repo's own convention wins — a CONTRIBUTING guide, a commitlint config, a 
 
 - **Subject** — imperative mood (`add`, not `added` or `adds`), naming the change rather than the activity. ≤ 50 characters where possible, 72 at most, no trailing period. No type prefix or ticket ID unless the repo uses them; casing follows the repo's history.
 - **Body** — optional; write one only for what the subject can't carry, usually the *why*, a non-obvious consequence, or what was deliberately left out. A blank line follows the subject. One point is a single plain sentence; two or more are a `- ` list, one point per bullet, one short line each — a bullet that needs a second line is two points or too long. Say why, not how (the diff shows how); never restate the subject or list the files touched.
-- **Trailers** (`Co-Authored-By:` and the like) go last, after a blank line.
+- **Trailers** — only those the repo requires (`Signed-off-by:` for a DCO, an issue reference), last, after a blank line. Never add one that credits a model, agent, or tool, unless the repo's contributing guide requires disclosing AI assistance.
 - **Pass it intact** — `git commit -F -` with a heredoc, or one `-m` per paragraph, so the subject/body split and the bullets survive.
 
 Good:
