@@ -106,7 +106,7 @@ This skill governs *how* to commit, not *whether*. Commit only when the user ask
 - Do not mix unrelated behavior, refactors, formatting, dependency updates, generated artifacts, or documentation. Separate a pure refactor from a behavior change when each can stand alone, but do not force a separation that would create a broken commit.
 - Sequence compatibility-sensitive changes safely: introduce compatible foundations before consumers, and remove obsolete paths only after migration. A reverted commit must not depend on changes that appear only later.
 - Before every commit, inspect the diff and staged diff, stage only files and hunks belonging to the current slice, run its validation commands, and verify that none of the user's own uncommitted work is included. If changes cannot be isolated safely, stop and explain rather than committing them.
-- Stage by hunk (`git add -p`) or by path; `git add -A` only when the whole working tree is this one change.
+- Stage by path, or by hunk when a file mixes changes; `git add -A` only when the whole working tree is this one change. `git add -p` needs an interactive terminal. Without one, write `git diff -- <path>` to a temporary file outside the worktree, delete the hunks that belong to another change, and stage the rest with `git apply --cached --recount <file>`; the working tree stays as it is.
 - WIP and savepoint commits are fine locally, but squash them into atomic commits before the branch is pushed. Rewriting history that is already pushed needs the user's go-ahead.
 - Never skip hooks with `--no-verify`. If a hook changes files or fails, re-inspect and revalidate before retrying.
 
