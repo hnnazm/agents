@@ -152,11 +152,13 @@ git push --force-with-lease --force-if-includes   # only if the branch was alrea
 After the branch is merged, or when the user says it is abandoned:
 
 ```bash
+git -C <folder> status --short --ignored     # look before removing
 git worktree remove <folder>
 git branch -d <branch>
 ```
 
-- Both commands refuse when something would be lost — `remove` on uncommitted or untracked files, `-d` on an unmerged branch. Treat a refusal as a question for the user, not an obstacle: `--force` and `-D` only with their go-ahead. A squash- or rebase-merged branch always fails `-d`; confirm it landed (the PR shows as merged, or its commit is on the integration branch), then ask.
+- **Ignored files are deleted without warning.** `git worktree remove` doesn't count them, so `.env` and `.workspaces/` go with the folder. If the status shows any (`!!`) that can't be regenerated, ask before removing.
+- Otherwise both commands refuse when something would be lost — `remove` on modified or untracked files, `-d` on an unmerged branch. Treat a refusal as a question for the user, not an obstacle: `--force` and `-D` only with their go-ahead. A squash- or rebase-merged branch always fails `-d`; confirm it landed (the PR shows as merged, or its commit is on the integration branch), then ask.
 - Delete the remote branch (`git push origin --delete <branch>`) only when asked.
 - If a worktree folder was deleted by hand, `git worktree prune` clears its stale record.
 - Never remove the default-branch worktree.
