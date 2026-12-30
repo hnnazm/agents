@@ -27,7 +27,7 @@ gh pr list --state merged --limit 20 --json headRefName,baseRefName,title   # Gi
 
 Two things repo practice does not change:
 
-- **The safeguards.** Pushing branches or tags, merging, force-pushing, rewriting pushed history, skipping hooks, and discarding work need the user's go-ahead even where the repo does them routinely.
+- **The safeguards.** Pushing branches or tags, merging, force-pushing, rewriting pushed history, deleting remote branches, and discarding work need the user's go-ahead, and hooks and required checks are never bypassed, even where the repo does these things routinely.
 - **The layout.** It exists only on this machine.
 
 ## Layout
@@ -78,6 +78,7 @@ The **integration branch** is the one finished tickets land on.
 | Trunk-based (default) | the default branch, usually `main` | no other long-lived branch receives work |
 | Git Flow | `develop` | recent PRs land on `develop`; `main` receives only releases and hotfixes |
 
+- `main` and `develop` stand for the repo's own names for those branches, such as `master` or `dev`, in every rule and command here.
 - Judge by where recent PRs land, not by which branches exist: a `develop` left behind by a migration is not Git Flow.
 - A new project is trunk-based. Never introduce Git Flow, and never move a repo from one model to another unless asked.
 - A repo that fits neither keeps doing what it does.
