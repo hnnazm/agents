@@ -35,7 +35,7 @@ git config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
 git fetch origin
 git remote set-head origin --auto
 default="$(git symbolic-ref --short refs/remotes/origin/HEAD)"; default="${default#origin/}"
-git for-each-ref --format='%(refname:short)' refs/heads/ | grep -vx "$default" | xargs -r git branch -D
+git for-each-ref --format='%(refname:short)' refs/heads/ | grep -vxF "$default" | xargs -r git branch -D
 git branch --set-upstream-to="origin/$default" "$default"
 git worktree add "$default" "$default"
 ```
