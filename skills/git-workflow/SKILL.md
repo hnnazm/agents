@@ -130,6 +130,23 @@ git -C <folder> push -u origin HEAD          # on first push, only when pushing 
 
 A new worktree holds tracked files only. Copy any untracked local config it needs (`.env` and the like) from a sibling worktree and install dependencies before building or testing in it.
 
+## Update a branch
+
+When its base has moved on, rebase the branch onto it. From the branch's worktree, with nothing uncommitted:
+
+```bash
+git fetch origin
+git rebase origin/<base>
+git push --force-with-lease --force-if-includes   # only if the branch was already pushed, and only with the user's go-ahead
+```
+
+- **Both push flags are needed.** The fetch refreshes what `--force-with-lease` compares against, so alone it overwrites commits a colleague pushed in the meantime; `--force-if-includes` rejects the push instead.
+- If someone else has commits on the branch, ask before rebasing it.
+- If the right side of a conflict isn't clear, `git rebase --abort` and ask.
+- Rerun the relevant tests afterwards: a rebase without conflicts can still break the code.
+- Never rebase `main`, `develop`, or `release/*`. In Git Flow, don't rebase a hotfix once it has merged into `main` either: its remaining merges need the same commits.
+- The default-branch worktree is only ever fast-forwarded: `git pull --ff-only`.
+
 ## Remove a worktree
 
 After the branch is merged, or when the user says it is abandoned:
@@ -177,7 +194,7 @@ Where the repo has no convention of its own:
 - **Subject** — imperative mood (`add`, not `added` or `adds`), naming the change rather than the activity. ≤ 50 characters where possible, 72 at most, no trailing period. No type prefix or ticket ID unless the repo uses them; the ticket goes in the PR title, which becomes the squashed commit's subject. Casing follows the repo's history.
 - **Body** — optional; write one only for what the subject can't carry, usually the *why*, a non-obvious consequence, or what was deliberately left out. A blank line follows the subject. One point is a single plain sentence; two or more are a `- ` list, one point per bullet, one short line each — a bullet that needs a second line is two points or too long. Say why, not how (the diff shows how); never restate the subject or list the files touched.
 - **Trailers** — only those the repo requires (`Signed-off-by:` for a DCO, an issue reference), last, after a blank line. Never add one that credits a model, agent, or tool, unless the repo's contributing guide requires disclosing AI assistance.
-- **Pass it intact** — `git commit -F -` with a heredoc, or one `-m` per paragraph, so the subject/body split and the bullets survive. A subject that starts with `#` (`#103 Add OAuth login`) is dropped as a comment whenever git opens an editor or continues a conflicted cherry-pick; run those commands as `git -c core.commentChar=';' …`.
+- **Pass it intact** — `git commit -F -` with a heredoc, or one `-m` per paragraph, so the subject/body split and the bullets survive. A subject that starts with `#` (`#103 Add OAuth login`) is dropped as a comment whenever git opens an editor or continues a conflicted cherry-pick or rebase; run those commands, including the one that starts the cherry-pick or rebase, as `git -c core.commentChar=';' …`.
 
 Good:
 
