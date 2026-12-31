@@ -1,11 +1,21 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "syncClaudeAiSkills": false,
   "attribution": {
     "commit": "",
     "pr": "",
     "sessionUrl": false
   },
+  "permissions": {
+    "defaultMode": "auto"
+  },
   "model": "opus",
+  "skillOverrides": {
+    "design-doc": "off",
+    "threat-model": "off",
+    "triage": "off",
+    "tdd-loop": "off"
+  },
   "enabledPlugins": {
     "agento11y-claude-code@agento11y": true,
     "atlassian@claude-plugins-official": true
@@ -44,19 +54,9 @@
       }
     }
   },
-  "tui": "default",
+  "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "theme": "auto",
   "editorMode": "vim",
-  "agentPushNotifEnabled": true,
-  "syncClaudeAiSkills": false,
-  "skillOverrides": {
-    "design-doc": "off",
-    "threat-model": "off",
-    "triage": "off",
-    "tdd-loop": "off"
-  },
-  "permissions": {
-    "defaultMode": "auto"
-  }
+  "agentPushNotifEnabled": true
 }
